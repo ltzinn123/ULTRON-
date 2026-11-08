@@ -1,0 +1,23 @@
+assistente:
+  nome: ULTRON
+  idioma: pt-BR
+  versao: 1.0
+
+ia:
+  provedor: openrouter
+  modelo: openrouter/free
+  temperatura: 0.7
+  max_tokens: 2000
+
+memoria:
+  ativa: true
+  arquivo_perfil: perfil.json
+  arquivo_historico: memoria.json
+
+voz:
+  ativa: true
+  idioma: pt-BR
+
+sistema:
+  ambiente: termux
+  modo_debug: false

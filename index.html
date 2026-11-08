@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ULTRON</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #050b14;
+  color: #00eaff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+header {
+  padding: 25px;
+  font-size: 30px;
+  font-weight: bold;
+  letter-spacing: 5px;
+}
+
+#status {
+  color: #8aaab5;
+  font-size: 13px;
+}
+
+.core {
+  width: 150px;
+  height: 150px;
+  border: 3px solid #00eaff;
+  border-radius: 50%;
+  margin: 30px auto;
+  box-shadow: 0 0 25px #00eaff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 45px;
+}
+
+main {
+  padding: 15px;
+  max-width: 600px;
+  margin: auto;
+}
+
+.secao {
+  background: #0b1724;
+  border: 1px solid #12384a;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+h3 {
+  color: #00eaff;
+  letter-spacing: 2px;
+}
+
+#resposta, #respostaVisao {
+  min-height: 70px;
+  padding: 15px;
+  color: white;
+  background: #101d2b;
+  border-radius: 12px;
+  text-align: left;
+  margin: 15px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+input, textarea {
+  width: 100%;
+  padding: 14px;
+  margin: 7px 0;
+  border-radius: 10px;
+  border: 1px solid #00eaff;
+  background: #101d2b;
+  color: white;
+}
+
+textarea {
+  min-height: 65px;
+  resize: vertical;
+}
+
+button {
+  padding: 13px 16px;
+  margin: 5px;
+  border: 0;
+  border-radius: 10px;
+  background: #00c8e8;
+  color: #001018;
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+#previa {
+  display: none;
+  max-width: 100%;
+  max-height: 300px;
+  margin: 15px auto;
+  border-radius: 12px;
+  border: 1px solid #00eaff;
+}
+
+input[type="file"] {
+  display: none;
+}
+</style>
+</head>
+
+<body>
+
+<header>ULTRON</header>
+<div id="status">SISTEMA AGUARDANDO</div>
+<div class="core">U</div>
+
+<main>
+
+<section class="secao">
+<h3>INTELIGÊNCIA</h3>
+
+<div id="resposta">Olá! Eu sou o ULTRON. Estou pronto.</div>
+
+<input id="mensagem" placeholder="Digite sua mensagem">
+
+<button onclick="enviar()">ENVIAR</button>
+<button onclick="ouvir()">MICROFONE</button>
+</section>
+
+<section class="secao">
+<h3>VISÃO COMPUTACIONAL</h3>
+
+<p>Capture uma fotografia ou escolha uma imagem.</p>
+
+<input
+  id="arquivoImagem"
+  type="file"
+  accept="image/*"
+  capture="environment"
+  onchange="mostrarImagem()"
+>
+
+<button onclick="abrirCamera()">ABRIR CÂMERA</button>
+<button onclick="escolherImagem()">GALERIA</button>
+
+<img id="previa" alt="Pré-visualização da imagem">
+
+<textarea
+  id="perguntaVisao"
+  placeholder="O que você quer que o ULTRON observe?"
+></textarea>
+
+<button id="analisarBtn" onclick="analisarImagem()">
+ANALISAR IMAGEM
+</button>
+
+<div id="respostaVisao">
+Aguardando uma imagem.
+</div>
+</section>
+
+</main>
+
+<script>
+async function enviar() {
+  const campo = document.getElementById("mensagem");
+  const resposta = document.getElementById("resposta");
+  const status = document.getElementById("status");
+  const mensagem = campo.value.trim();
+
+  if (!mensagem) return;
+
+  resposta.textContent = "ULTRON está pensando...";
+  status.textContent = "PROCESSANDO";
+  campo.value = "";
+
+  try {
+    const conexao = await fetch("/conversar", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({mensagem})
+    });
+
+    const dados = await conexao.json();
+
+    if (!conexao.ok) {
+      throw new Error(dados.erro || "Erro na conexão");
+    }
+
+    resposta.textContent = dados.resposta;
+    status.textContent = "ULTRON ONLINE";
+    falar(dados.resposta);
+
+  } catch (erro) {
+    resposta.textContent = "Erro: " + erro.message;
+    status.textContent = "ERRO NA CONEXÃO";
+  }
+}
+
+function abrirCamera() {
+  const campo = document.getElementById("arquivoImagem");
+  campo.setAttribute("capture", "environment");
+  campo.click();
+}
+
+function escolherImagem() {
+  const campo = document.getElementById("arquivoImagem");
+  campo.removeAttribute("capture");
+  campo.click();
+}
+
+function mostrarImagem() {
+  const arquivo = document.getElementById("arquivoImagem").files[0];
+  const previa = document.getElementById("previa");
+  const resposta = document.getElementById("respostaVisao");
+
+  if (!arquivo) return;
+
+  if (!arquivo.type.startsWith("image/")) {
+    resposta.textContent = "Selecione um arquivo de imagem válido.";
+    return;
+  }
+
+  previa.src = URL.createObjectURL(arquivo);
+  previa.style.display = "block";
+  resposta.textContent = "Imagem carregada. Pronta para análise.";
+}
+
+async function analisarImagem() {
+  const arquivo = document.getElementById("arquivoImagem").files[0];
+  const pergunta = document.getElementById("perguntaVisao").value.trim();
+  const resposta = document.getElementById("respostaVisao");
+  const status = document.getElementById("status");
+  const botao = document.getElementById("analisarBtn");
+
+  if (!arquivo) {
+    resposta.textContent = "Primeiro capture ou escolha uma imagem.";
+    return;
+  }
+
+  const dados = new FormData();
+  dados.append("imagem", arquivo);
+  dados.append("pergunta", pergunta);
+
+  botao.disabled = true;
+  resposta.textContent = "ULTRON está analisando a imagem...";
+  status.textContent = "ANALISANDO IMAGEM";
+
+  try {
+    const conexao = await fetch("/analisar-imagem", {
+      method: "POST",
+      body: dados
+    });
+
+    const resultado = await conexao.json();
+
+    if (!conexao.ok) {
+      throw new Error(resultado.erro || "Falha na análise");
+    }
+
+    resposta.textContent = resultado.resposta;
+    status.textContent = "ULTRON ONLINE";
+    falar(resultado.resposta);
+
+  } catch (erro) {
+    resposta.textContent = "Erro: " + erro.message;
+    status.textContent = "ERRO NA ANÁLISE";
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+function ouvir() {
+  const Reconhecimento =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!Reconhecimento) {
+    document.getElementById("status").textContent =
+      "Reconhecimento de voz indisponível.";
+    return;
+  }
+
+  const voz = new Reconhecimento();
+  voz.lang = "pt-BR";
+  voz.continuous = false;
+  voz.interimResults = false;
+
+  document.getElementById("status").textContent =
+    "ESTOU OUVINDO...";
+
+  voz.onresult = function(e) {
+    const mensagem = e.results[0][0].transcript.trim();
+
+    document.getElementById("mensagem").value = mensagem;
+
+    if (mensagem) {
+      enviar();
+    }
+  };
+
+  voz.onend = function() {
+    if (
+      document.getElementById("status").textContent ===
+      "ESTOU OUVINDO..."
+    ) {
+      document.getElementById("status").textContent =
+        "SISTEMA AGUARDANDO";
+    }
+  };
+
+  voz.onerror = function(e) {
+    document.getElementById("status").textContent =
+      "ERRO DE VOZ: " + e.error;
+  };
+
+  voz.start();
+}
+
+function falar(texto) {
+  if (!("speechSynthesis" in window)) {
+    document.getElementById("status").textContent =
+      "ÁUDIO NÃO SUPORTADO";
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const voz = new SpeechSynthesisUtterance(texto);
+  voz.lang = "pt-BR";
+  voz.rate = 1;
+  voz.pitch = 1;
+
+  voz.onstart = function() {
+    document.getElementById("status").textContent =
+      "ULTRON FALANDO";
+  };
+
+  voz.onend = function() {
+    document.getElementById("status").textContent =
+      "ULTRON ONLINE";
+  };
+
+  voz.onerror = function(e) {
+    document.getElementById("status").textContent =
+      "ERRO NO ÁUDIO: " + e.error;
+  };
+
+  window.speechSynthesis.speak(voz);
+}
+</script>
+
+</body>
+</html>

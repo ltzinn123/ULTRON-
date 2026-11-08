@@ -1,0 +1,45 @@
+.env
+*.key
+*.pem
+__pycache__/
+*.pyc
+venv/
+.venv/
+backups/
+logs/
+memoria.json
+memoria_visual.json
+perfil.json
+resumo_memoria.json
+
+# Dados pessoais e conhecimentos
+conhecimento.json
+memoria*.json
+perfil*.json
+resumo*.json
+
+# Backups
+*_backup*.py
+*_backup*.json
+servidor_backup*
+servidor_antes*
+*.bak
+*.bak_*
+
+# Imagens e capturas
+capturas/
+imagens/
+teste_camera*.jpg
+
+# Arquivos temporários
+
+# Versões antigas dos módulos
+modulos/*_antes_*.py
+modulos/*_backup*.py
+modulos/*.bak*
+
+# Arquivos antigos e testes
+index_backup*.html
+main.
+main.py*
+ultron_teste.js
