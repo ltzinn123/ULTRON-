@@ -75,3 +75,8 @@ verificar_ultron_temp.js
 
 # Documentação antiga de backup
 documentacao/*_antes*.md
+
+# Assinatura privada do Android
+*.jks
+*.keystore
+key.properties
