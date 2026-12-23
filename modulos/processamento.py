@@ -1,5 +1,7 @@
 import json
+import hashlib
 import os
+import re
 from modulos.memoria import (
     carregar_perfil,
     salvar_perfil,
@@ -8,6 +10,7 @@ from modulos.memoria import (
     carregar_resumo,
     salvar_resumo,
     restaurar_backup,
+    excluir_backup_seguro,
     PASTA_BACKUPS
 )
 
@@ -20,6 +23,23 @@ from modulos.historico import (
 )
 
 from modulos.inteligencia import gerar_resposta
+from modulos.diagnostico import executar_diagnostico
+from modulos.saude import gerar_relatorio_saude
+from modulos.monitoramento import (
+    iniciar_monitoramento,
+    parar_monitoramento,
+    obter_status_monitoramento,
+    consultar_historico_monitoramento
+)
+from modulos.planejador import (
+    criar_plano,
+    listar_planos,
+    obter_plano,
+    atualizar_etapa,
+    reabrir_etapa,
+    definir_dependencias,
+    definir_prioridade
+)
 from modulos.memoria_visual import (
     consultar_memoria_visual,
     processar_comando_memoria_visual
@@ -41,7 +61,8 @@ from modulos.conhecimento import (
     consultar_conhecimento_detalhado,
     consultar_historico_conhecimento,
     carregar_historico_conhecimento,
-    obter_versao_conhecimento
+    obter_versao_conhecimento,
+    auditar_integridade_conhecimentos
 )
 
 
@@ -95,6 +116,30 @@ def informacoes_semelhantes(texto1, texto2):
 
 def consultar_memoria(texto_normalizado):
     perfil = carregar_perfil()
+
+    categorias_solicitadas = []
+
+    palavras_pergunta = {
+        palavra.strip(".,!?;:()[]{}")
+        for palavra in texto_normalizado.split()
+    }
+
+    if palavras_pergunta & {"objetivo", "objetivos", "meta", "metas"}:
+        categorias_solicitadas.append("objetivos")
+
+    if palavras_pergunta & {"preferencia", "preferencias", "preferência", "preferências"}:
+        categorias_solicitadas.append("preferencias")
+
+    if categorias_solicitadas:
+        resposta = "Estas são as informações que tenho sobre o assunto:\n\n"
+
+        for categoria in categorias_solicitadas:
+            itens = perfil.get(categoria, [])
+            resposta += categoria.upper() + ":\n"
+            resposta += "\n".join(itens) if itens else "Nenhuma informação salva."
+            resposta += "\n\n"
+
+        return resposta.strip()
 
     if any(pergunta in texto_normalizado for pergunta in (
         "o que voce sabe sobre mim",
@@ -353,7 +398,7 @@ def salvar_nova_memoria(texto_comando, texto_normalizado):
             )
 
             if not existe:
-                itens.append(informacao)
+                perfil.setdefault(categoria, []).append(informacao)
                 salvar_perfil(perfil)
                 return "Informação salva na minha memória!"
 
@@ -362,10 +407,47 @@ def salvar_nova_memoria(texto_comando, texto_normalizado):
     return None
 
 def gerar_resumo(cliente, config, historico_antigo, resumos_anteriores):
-    mensagens_usuario = "\n".join(
-        m["content"]
-        for m in historico_antigo
-        if m.get("role") == "user"
+    mensagens_usuario = []
+
+    for mensagem in historico_antigo:
+        if mensagem.get("role") != "user":
+            continue
+
+        conteudo = mensagem.get("content", "")
+        if not isinstance(conteudo, str):
+            continue
+
+        conteudo = conteudo.strip()
+
+        if len(conteudo) < 15:
+            continue
+
+        conteudo_normalizado = conteudo.casefold()
+
+        comandos_temporarios = (
+            "abrir configurações",
+            "abrir configuracoes",
+            "abrir bluetooth",
+            "ativar bluetooth",
+            "desativar bluetooth",
+            "ligar bluetooth",
+            "desligar bluetooth",
+        )
+
+        if any(comando in conteudo_normalizado for comando in comandos_temporarios):
+            continue
+
+        mensagens_usuario.append(conteudo)
+
+    if not mensagens_usuario:
+        raise ValueError("Não existem declarações suficientes para resumir.")
+
+    categorias = (
+        "INFORMAÇÕES",
+        "PREFERÊNCIAS",
+        "OBJETIVOS",
+        "PROJETOS",
+        "DECISÕES"
     )
 
     resposta = gerar_resposta(
@@ -377,20 +459,23 @@ def gerar_resumo(cliente, config, historico_antigo, resumos_anteriores):
             {
                 "role": "system",
                 "content": (
-                    "Você é o módulo de memória permanente do ULTRON. "
-                    "Registre somente informações declaradas diretamente pelo usuário. "
-                    "Não transforme sugestões, perguntas ou respostas do assistente "
-                    "em fatos sobre o usuário. "
-                    "Não considere desejos sugeridos pelo assistente como objetivos "
-                    "ou decisões confirmadas. "
-                    "Não invente informações nem deduza características pessoais. "
-                    "Preserve fatos anteriores ainda válidos. "
-                    "Remova informações duplicadas ou contraditórias. "
-                    "Diferencie claramente informações, projetos, objetivos, "
-                    "preferências e decisões. "
-                    "Não registre configurações técnicas do ULTRON como preferências "
-                    "ou características pessoais do usuário. "
-                    "Retorne somente a memória atualizada."
+                    "Você gerencia a memória de longo prazo do ULTRON. "
+                    "Registre somente declarações diretas e relevantes do usuário. "
+                    "Não use mensagens do assistente como fatos do usuário. "
+                    "Ignore comandos isolados, testes, saudações, despedidas, "
+                    "confirmações passageiras e pedidos temporários. "
+                    "Não transforme perguntas ou hipóteses em objetivos. "
+                    "Não registre estados temporários, como estar online. "
+                    "Preserve informações anteriores que continuem válidas. "
+                    "Remova duplicações e respeite correções explícitas. "
+                    "Não invente informações. "
+                    "Organize o resultado usando estas categorias: "
+                    + ", ".join(categorias)
+                    + ". "
+                    "Inclua somente categorias com conteúdo real. "
+                    "Use português brasileiro. "
+                    "Retorne texto simples, sem JSON, listas externas ou "
+                    "blocos de código."
                 )
             },
             {
@@ -398,8 +483,8 @@ def gerar_resumo(cliente, config, historico_antigo, resumos_anteriores):
                 "content": (
                     "MEMÓRIA ANTERIOR:\n"
                     + json.dumps(resumos_anteriores, ensure_ascii=False)
-                    + "\n\nNOVAS DECLARAÇÕES DO USUÁRIO:\n"
-                    + mensagens_usuario
+                    + "\n\nDECLARAÇÕES DO USUÁRIO:\n"
+                    + "\n".join(mensagens_usuario)
                 )
             }
         ]
@@ -407,23 +492,56 @@ def gerar_resumo(cliente, config, historico_antigo, resumos_anteriores):
 
     resumo = resposta.choices[0].message.content
 
-    if not resumo or len(resumo.strip()) < 30:
-        raise ValueError("A IA retornou um resumo vazio ou insuficiente.")
+    if not isinstance(resumo, str):
+        raise ValueError("A IA não retornou um resumo em texto.")
 
-    return resumo.strip()
+    resumo = resumo.strip()
 
+    if len(resumo) < 30:
+        raise ValueError("O resumo retornado é muito curto.")
 
+    resumo_normalizado = resumo.upper()
+
+    if not any(categoria in resumo_normalizado for categoria in categorias):
+        raise ValueError("O resumo não contém nenhuma categoria válida.")
+
+    if resumo.startswith("[") or resumo.startswith("{"):
+        raise ValueError("O resumo retornou um formato JSON inesperado.")
+
+    return resumo
 
 
 def listar_backups():
     if not os.path.isdir(PASTA_BACKUPS):
         return "A pasta de backups não existe."
 
-    arquivos = [
-        nome for nome in os.listdir(PASTA_BACKUPS)
-        if os.path.isfile(os.path.join(PASTA_BACKUPS, nome))
-        and nome.endswith((".json", ".bak"))
-    ]
+    prefixos = (
+        "perfil.json_",
+        "memoria.json_",
+        "resumo_memoria.json_"
+    )
+
+    nomes_legados = (
+        "perfil_backup.json",
+        "memoria_backup.json",
+        "resumo_backup.json"
+    )
+
+    arquivos = []
+
+    for nome in os.listdir(PASTA_BACKUPS):
+        caminho = os.path.join(PASTA_BACKUPS, nome)
+
+        if os.path.islink(caminho) or not os.path.isfile(caminho):
+            continue
+
+        backup_valido = (
+            any(nome.startswith(prefixo) for prefixo in prefixos)
+            and nome.endswith(".bak")
+        ) or nome in nomes_legados
+
+        if backup_valido:
+            arquivos.append(nome)
 
     if not arquivos:
         return "Não existem backups disponíveis."
@@ -448,6 +566,12 @@ PENDENCIA_EXCLUSAO_CONHECIMENTO = None
 PENDENCIA_APRENDIZADO = None
 PENDENCIA_ATUALIZACAO = None
 PENDENCIA_RESTAURACAO_CONHECIMENTO = None
+PENDENCIA_EXCLUSAO_BACKUP = None
+
+
+def calcular_hash_backup(caminho):
+    with open(caminho, "rb") as arquivo:
+        return hashlib.file_digest(arquivo, "sha256").hexdigest()
 
 
 def solicitar_restauracao(nome_backup):
@@ -455,29 +579,58 @@ def solicitar_restauracao(nome_backup):
 
     nome_backup = nome_backup.strip()
 
+    if os.path.basename(nome_backup) != nome_backup:
+        return "Nome de backup inválido."
+
+
     destinos = {
         "perfil_backup.json": "perfil.json",
         "memoria_backup.json": "memoria.json",
         "resumo_backup.json": "resumo_memoria.json"
     }
 
-    if nome_backup.startswith("perfil.json_") and nome_backup.endswith(".bak"):
-        destino = "perfil.json"
-    else:
-        destino = destinos.get(nome_backup)
+    destino = destinos.get(nome_backup)
+
+    if destino is None and nome_backup.endswith(".bak"):
+        prefixos = {
+            "perfil.json_": "perfil.json",
+            "memoria.json_": "memoria.json",
+            "resumo_memoria.json_": "resumo_memoria.json"
+        }
+
+        for prefixo, arquivo_destino in prefixos.items():
+            if nome_backup.startswith(prefixo):
+                destino = arquivo_destino
+                break
 
     if destino is None:
         return "Backup não reconhecido. Consulte a lista de backups."
 
-    if os.path.basename(nome_backup) != nome_backup:
-        return "Nome de backup inválido."
-
     caminho = os.path.join(PASTA_BACKUPS, nome_backup)
+
+    if os.path.islink(caminho):
+        return "Backup inválido: links simbólicos não são permitidos."
 
     if not os.path.isfile(caminho):
         return "Esse backup não existe."
 
-    PENDENCIA_RESTAURACAO = (nome_backup, destino)
+    try:
+        dados_backup = os.stat(caminho)
+    except OSError:
+        return "Não foi possível verificar o backup."
+
+    try:
+        hash_backup = calcular_hash_backup(caminho)
+    except OSError:
+        return "Não foi possível calcular a integridade do backup."
+
+    PENDENCIA_RESTAURACAO = (
+        nome_backup,
+        destino,
+        dados_backup.st_size,
+        dados_backup.st_mtime_ns,
+        hash_backup
+    )
 
     return (
         f"Você solicitou restaurar {nome_backup}.\n"
@@ -487,14 +640,403 @@ def solicitar_restauracao(nome_backup):
     )
 
 
+
+def processar_comando_planejador(texto_comando, texto_normalizado):
+    if texto_normalizado.startswith("criar plano:"):
+        dados = texto_comando.split(":", 1)[1].split("|")
+
+        if len(dados) < 2:
+            return (
+                "Formato: criar plano: objetivo | etapa 1 | etapa 2"
+            )
+
+        objetivo = dados[0].strip()
+        etapas = [item.strip() for item in dados[1:]]
+
+        try:
+            plano = criar_plano(objetivo, etapas)
+            return (
+                "PLANO CRIADO COM SUCESSO!\n"
+                f"ID: {plano['id']}\n"
+                f"Objetivo: {plano['objetivo']}\n"
+                f"Etapas: {len(plano['etapas'])}"
+            )
+        except (ValueError, TypeError) as erro:
+            return f"Não foi possível criar o plano: {erro}"
+
+    if texto_normalizado in ("listar planos", "liste meus planos"):
+        planos = listar_planos()
+
+        if not planos:
+            return "Ainda não existem planos cadastrados."
+
+        linhas = ["PLANOS CADASTRADOS:"]
+
+        for plano in planos:
+            concluidas = sum(
+                etapa["status"] == "concluida"
+                for etapa in plano["etapas"]
+            )
+            linhas.append(
+                f"\nID: {plano['id']} | "
+                f"Objetivo: {plano['objetivo']} | "
+                f"Progresso: {concluidas}/{len(plano['etapas'])} | "
+                f"Status: {plano['status']}"
+            )
+
+        return "\n".join(linhas)
+
+    if texto_normalizado.startswith("ver plano "):
+        id_plano = texto_comando.split(maxsplit=2)[2].strip()
+        plano = obter_plano(id_plano)
+
+        if plano is None:
+            return "Plano não encontrado."
+
+        linhas = [
+            f"OBJETIVO: {plano['objetivo']}",
+            f"ID: {plano['id']}",
+            f"STATUS: {plano['status']}",
+            "",
+            "ETAPAS:"
+        ]
+
+        for etapa in plano["etapas"]:
+            linhas.append(
+                f"{etapa['id']}. {etapa['descricao']} "
+                f"[{etapa['status']}]"
+            )
+
+        return "\n".join(linhas)
+
+    if texto_normalizado.startswith("atualizar etapa "):
+        dados = texto_comando[len("atualizar etapa "):].split("|")
+
+        if len(dados) != 3:
+            return (
+                "Formato: atualizar etapa ID_PLANO | "
+                "ID_ETAPA | pendente/em_andamento/concluida"
+            )
+
+        id_plano = dados[0].strip()
+
+        try:
+            id_etapa = int(dados[1].strip())
+        except ValueError:
+            return "O número da etapa precisa ser um número inteiro."
+
+        status = normalizar_texto(dados[2].strip())
+
+        try:
+            plano = atualizar_etapa(id_plano, id_etapa, status)
+            return (
+                f"Etapa {id_etapa} atualizada.\n"
+                f"Objetivo: {plano['objetivo']}\n"
+                f"Status do plano: {plano['status']}"
+            )
+        except (ValueError, TypeError) as erro:
+            return f"Não foi possível atualizar a etapa: {erro}"
+
+    if texto_normalizado.startswith("reabrir etapa "):
+        dados = texto_comando[len("reabrir etapa "):].split("|")
+
+        if len(dados) != 2:
+            return "Formato: reabrir etapa ID_PLANO | ID_ETAPA"
+
+        id_plano = dados[0].strip()
+
+        try:
+            id_etapa = int(dados[1].strip())
+        except ValueError:
+            return "O número da etapa precisa ser um número inteiro."
+
+        try:
+            plano = reabrir_etapa(id_plano, id_etapa)
+            return (
+                f"Etapa {id_etapa} reaberta com sucesso.\n"
+                f"Objetivo: {plano['objetivo']}\n"
+                f"Status do plano: {plano['status']}"
+            )
+        except (ValueError, TypeError) as erro:
+            return f"Não foi possível reabrir a etapa: {erro}"
+
+    if texto_normalizado.startswith("definir dependencias "):
+        dados = texto_comando[len("definir dependencias "):].split("|")
+
+        if len(dados) != 3:
+            return "Formato: definir dependencias ID_PLANO | ID_ETAPA | ID_DEPENDENCIA1,ID_DEPENDENCIA2"
+
+        id_plano = dados[0].strip()
+
+        try:
+            id_etapa = int(dados[1].strip())
+            dependencias = [int(item.strip()) for item in dados[2].split(",") if item.strip()]
+        except ValueError:
+            return "Os IDs das etapas precisam ser numeros inteiros."
+
+        try:
+            plano = definir_dependencias(id_plano, id_etapa, dependencias)
+            return "Dependencias da etapa {} atualizadas no plano {}.".format(id_etapa, plano["id"])
+        except (ValueError, TypeError) as erro:
+            return "Nao foi possivel definir as dependencias: {}".format(erro)
+
+    if texto_normalizado.startswith("definir prioridade "):
+        dados = texto_comando[len("definir prioridade "):].split("|")
+        if len(dados) != 3:
+            return "Formato: definir prioridade ID_PLANO | ID_ETAPA | PRIORIDADE"
+        id_plano = dados[0].strip()
+        try:
+            id_etapa = int(dados[1].strip())
+        except ValueError:
+            return "O ID da etapa precisa ser um numero inteiro."
+        prioridade = normalizar_texto(dados[2].strip())
+        try:
+            plano = definir_prioridade(id_plano, id_etapa, prioridade)
+            return "Prioridade da etapa {} atualizada para {} no plano {}.".format(id_etapa, prioridade, plano["id"])
+        except (ValueError, TypeError) as erro:
+            return "Nao foi possivel definir a prioridade: {}".format(erro)
+
+    return None
+
+
+
+def salvar_plano_da_resposta(cliente, config, mensagem_usuario, resposta_ia):
+    mensagens = [
+        {
+            "role": "system",
+            "content": (
+                "Extraia um plano de ação da resposta fornecida. "
+                "Use somente etapas presentes na resposta. "
+                "Não invente tarefas. "
+                "O objetivo deve representar o pedido original do usuário. "
+                "Organize as ações em etapas curtas e ordenadas. "
+                "Retorne somente JSON válido, sem Markdown, neste formato: "
+                '{"objetivo": "objetivo", "etapas": ["etapa 1", "etapa 2"]}. '
+                "Se não existir um plano de ação claro, retorne "
+                '{"objetivo": "", "etapas": []}. '
+                "Limite o resultado a 30 etapas."
+            )
+        },
+        {
+            "role": "user",
+            "content": (
+                "PEDIDO ORIGINAL:\n"
+                + mensagem_usuario
+                + "\n\nPLANO GERADO:\n"
+                + resposta_ia
+            )
+        }
+    ]
+
+    resposta_extracao = gerar_resposta(
+        cliente,
+        config["ia"]["modelo"],
+        0.1,
+        min(config["ia"]["max_tokens"], 1200),
+        mensagens
+    )
+
+    conteudo = resposta_extracao.choices[0].message.content
+
+    if not isinstance(conteudo, str) or not conteudo.strip():
+        raise ValueError("A extração não retornou conteúdo válido.")
+
+    conteudo = conteudo.strip()
+    conteudo = re.sub(
+        r"^```(?:json)?\s*|\s*```$",
+        "",
+        conteudo,
+        flags=re.IGNORECASE
+    )
+
+    inicio = conteudo.find("{")
+    if inicio < 0:
+        raise ValueError("JSON do plano não encontrado.")
+
+    dados, _ = json.JSONDecoder().raw_decode(conteudo[inicio:])
+
+    objetivo = dados.get("objetivo")
+    etapas = dados.get("etapas")
+
+    if not isinstance(objetivo, str) or not objetivo.strip():
+        raise ValueError("Objetivo do plano inválido.")
+
+    if not isinstance(etapas, list) or not 1 <= len(etapas) <= 30:
+        raise ValueError("Quantidade de etapas inválida.")
+
+    if any(
+        not isinstance(etapa, str) or not etapa.strip()
+        for etapa in etapas
+    ):
+        raise ValueError("Uma ou mais etapas são inválidas.")
+
+    objetivo = objetivo.strip()
+    etapas = [etapa.strip() for etapa in etapas]
+
+    objetivo_normalizado = normalizar_texto(objetivo)
+
+    for plano_existente in listar_planos():
+        if normalizar_texto(
+            plano_existente.get("objetivo", "")
+        ) == objetivo_normalizado:
+            return (
+                "\n\nEste objetivo já possui um plano cadastrado. "
+                f"ID: {plano_existente['id']}"
+            )
+
+    plano = criar_plano(objetivo, etapas)
+
+    return (
+        "\n\nPLANO SALVO NA MEMÓRIA DO ULTRON!\n"
+        f"ID: {plano['id']}\n"
+        f"Etapas cadastradas: {len(plano['etapas'])}"
+    )
+
+
+def solicitar_exclusao_backup(nome_backup):
+    global PENDENCIA_EXCLUSAO_BACKUP
+
+    nome_backup = nome_backup.strip()
+
+    if os.path.basename(nome_backup) != nome_backup:
+        return "Nome de backup inválido."
+
+    prefixos = (
+        "perfil.json_",
+        "memoria.json_",
+        "resumo_memoria.json_"
+    )
+    nomes_legados = (
+        "perfil_backup.json",
+        "memoria_backup.json",
+        "resumo_backup.json"
+    )
+
+    valido = (
+        any(nome_backup.startswith(p) for p in prefixos)
+        and nome_backup.endswith(".bak")
+    ) or nome_backup in nomes_legados
+
+    if not valido:
+        return "Esse tipo de backup não pode ser excluído."
+
+    caminho = os.path.join(PASTA_BACKUPS, nome_backup)
+
+    if os.path.islink(caminho) or not os.path.isfile(caminho):
+        return "Backup não encontrado ou inválido."
+
+    dados = os.stat(caminho)
+
+    try:
+        hash_backup = calcular_hash_backup(caminho)
+    except OSError:
+        return "Não foi possível verificar a integridade do backup."
+
+    PENDENCIA_EXCLUSAO_BACKUP = (
+        nome_backup,
+        dados.st_size,
+        dados.st_mtime_ns,
+        hash_backup
+    )
+
+    return (
+        f"Você solicitou excluir o backup {nome_backup}.\n"
+        "Essa operação não poderá ser desfeita.\n"
+        f"Para confirmar, digite: confirmo excluir backup {nome_backup}\n"
+        "Para desistir, digite: cancelar exclusao backup"
+    )
+
+
 def processar_mensagem(cliente, config, mensagem):
-    global PENDENCIA_RESTAURACAO, PENDENCIA_EXCLUSAO, PENDENCIA_EXCLUSAO_CONHECIMENTO, PENDENCIA_APRENDIZADO, PENDENCIA_ATUALIZACAO, PENDENCIA_RESTAURACAO_CONHECIMENTO
+    global PENDENCIA_RESTAURACAO, PENDENCIA_EXCLUSAO, PENDENCIA_EXCLUSAO_CONHECIMENTO, PENDENCIA_APRENDIZADO, PENDENCIA_ATUALIZACAO, PENDENCIA_RESTAURACAO_CONHECIMENTO, PENDENCIA_EXCLUSAO_BACKUP
     texto_comando = mensagem.strip()
     texto_normalizado = normalizar_texto(texto_comando)
 
     if texto_normalizado.startswith("ultron,"):
         texto_comando = texto_comando.split(",", 1)[1].strip()
         texto_normalizado = normalizar_texto(texto_comando)
+
+
+    if texto_normalizado in (
+        "verifique a integridade da base de conhecimento",
+        "audite a base de conhecimento",
+        "verifique os conhecimentos"
+    ):
+        auditoria = auditar_integridade_conhecimentos()
+
+        resposta = [
+            "AUDITORIA DA BASE DE CONHECIMENTO",
+            f"Status: {auditoria['status']}",
+            f"Total de registros: {auditoria['total_registros']}",
+        ]
+
+        if "registros_validos" in auditoria:
+            resposta.append(
+                f"Registros válidos: {auditoria['registros_validos']}"
+            )
+
+        if auditoria["erros"]:
+            resposta.append("")
+            resposta.append("ERROS:")
+            resposta.extend(
+                f"- {erro}" for erro in auditoria["erros"]
+            )
+
+        if auditoria["avisos"]:
+            resposta.append("")
+            resposta.append("AVISOS:")
+            resposta.extend(
+                f"- {aviso}" for aviso in auditoria["avisos"]
+            )
+
+        if not auditoria["erros"] and not auditoria["avisos"]:
+            resposta.append("Nenhum problema encontrado.")
+
+        resposta.append("")
+        resposta.append("Nenhum conhecimento foi alterado.")
+
+        return "\n".join(resposta)
+
+
+    if texto_normalizado in (
+        "execute o diagnostico geral",
+        "diagnostico geral",
+        "verifique o sistema",
+        "diagnostico do ultron"
+    ):
+        return executar_diagnostico()
+
+    if texto_normalizado in (
+        "analise de saude",
+        "saude do ultron",
+        "verifique a saude do sistema",
+        "analise inteligente de saude"
+    ):
+        return gerar_relatorio_saude()
+
+    if texto_normalizado in (
+        "iniciar monitoramento",
+        "iniciar monitoramento do ultron"
+    ):
+        return iniciar_monitoramento()
+
+    if texto_normalizado in (
+        "parar monitoramento",
+        "parar monitoramento do ultron"
+    ):
+        return parar_monitoramento()
+
+    if texto_normalizado in (
+        "status do monitoramento",
+        "status do monitoramento do ultron"
+    ):
+        return obter_status_monitoramento()
+
+    if texto_normalizado in (
+        "historico do monitoramento",
+        "historico de monitoramento"
+    ):
+        return consultar_historico_monitoramento()
 
 
     # APRENDIZADO CONTROLADO
@@ -628,7 +1170,35 @@ def processar_mensagem(cliente, config, mensagem):
         if PENDENCIA_EXCLUSAO_CONHECIMENTO is None:
             return "Não existe exclusão de conhecimento pendente."
 
-        titulo = PENDENCIA_EXCLUSAO_CONHECIMENTO
+        proposta = PENDENCIA_EXCLUSAO_CONHECIMENTO
+        titulo = proposta["titulo"]
+        conhecimentos = carregar_conhecimentos()
+
+        encontrados = [
+            item for item in conhecimentos
+            if isinstance(item, dict)
+            and normalizar_texto(item.get("titulo", ""))
+            == normalizar_texto(titulo)
+        ]
+
+        if len(encontrados) != 1:
+            PENDENCIA_EXCLUSAO_CONHECIMENTO = None
+            if not encontrados:
+                return "O conhecimento não existe mais. Exclusão cancelada."
+            return "Existem títulos duplicados. Exclusão cancelada."
+
+        item_atual = encontrados[0]
+
+        if (
+            item_atual.get("conteudo", "") != proposta["conteudo"]
+            or item_atual.get("categoria", "geral") != proposta["categoria"]
+        ):
+            PENDENCIA_EXCLUSAO_CONHECIMENTO = None
+            return (
+                "O conhecimento foi alterado desde a solicitação. "
+                "Exclusão cancelada. Faça uma nova solicitação se ainda desejar excluí-lo."
+            )
+
         resultado = excluir_conhecimento(titulo)
         PENDENCIA_EXCLUSAO_CONHECIMENTO = None
         return resultado
@@ -659,7 +1229,7 @@ def processar_mensagem(cliente, config, mensagem):
 
         del itens[encontrados[0]]
         perfil[categoria] = itens
-        salvar_perfil(perfil)
+        salvar_perfil(perfil, permitir_reducao=True)
 
         PENDENCIA_EXCLUSAO = None
         return "Memória excluída com sucesso!"
@@ -670,6 +1240,64 @@ def processar_mensagem(cliente, config, mensagem):
         "quais backups voce possui"
     ):
         return listar_backups()
+
+    if texto_normalizado.startswith("excluir backup "):
+        nome = texto_comando[len("excluir backup "):].strip()
+        return solicitar_exclusao_backup(nome)
+
+    if texto_normalizado == "cancelar exclusao backup":
+        if PENDENCIA_EXCLUSAO_BACKUP is None:
+            return "Não existe exclusão de backup pendente."
+        PENDENCIA_EXCLUSAO_BACKUP = None
+        return "Exclusão de backup cancelada."
+
+    if texto_normalizado.startswith("confirmo excluir backup "):
+        nome = texto_comando[len("confirmo excluir backup "):].strip()
+
+        if PENDENCIA_EXCLUSAO_BACKUP is None:
+            return "Não existe exclusão de backup pendente."
+
+        nome_pendente, tamanho, modificacao, hash_original = PENDENCIA_EXCLUSAO_BACKUP
+
+        if nome != nome_pendente:
+            return "O nome do backup não corresponde à solicitação pendente."
+
+        caminho = os.path.join(PASTA_BACKUPS, nome)
+
+        try:
+            if os.path.islink(caminho) or not os.path.isfile(caminho):
+                raise FileNotFoundError("Backup não encontrado ou inválido.")
+
+            dados = os.stat(caminho)
+            if (dados.st_size, dados.st_mtime_ns) != (tamanho, modificacao):
+                raise ValueError("O backup foi alterado desde a solicitação.")
+
+            hash_atual = calcular_hash_backup(caminho)
+            if hash_atual != hash_original:
+                raise ValueError("A integridade do backup foi alterada.")
+
+            resultado = excluir_backup_seguro(nome, hash_original)
+            PENDENCIA_EXCLUSAO_BACKUP = None
+            return resultado
+
+        except Exception as erro:
+            PENDENCIA_EXCLUSAO_BACKUP = None
+            return f"Falha ao excluir backup: {erro}"
+
+    if texto_normalizado.startswith("restaurar backup visual "):
+        try:
+            resposta_visual_comando = processar_comando_memoria_visual(
+                texto_normalizado
+            )
+        except Exception as erro:
+            print("ERRO AO RESTAURAR BACKUP VISUAL:", erro)
+            return (
+                "Não foi possível concluir a restauração visual. "
+                "Consulte o terminal para verificar o erro."
+            )
+
+        if resposta_visual_comando is not None:
+            return resposta_visual_comando
 
     if texto_normalizado.startswith("restaurar backup "):
         nome = texto_comando[len("restaurar backup "):].strip()
@@ -688,12 +1316,27 @@ def processar_mensagem(cliente, config, mensagem):
         if PENDENCIA_RESTAURACAO is None:
             return "Não existe restauração pendente."
 
-        nome_pendente, destino = PENDENCIA_RESTAURACAO
+        nome_pendente, destino, tamanho, modificacao, hash_original = PENDENCIA_RESTAURACAO
 
         if nome != nome_pendente:
             return "O nome do backup não corresponde à solicitação pendente."
 
         try:
+            caminho = os.path.join(PASTA_BACKUPS, nome)
+
+            if os.path.islink(caminho) or not os.path.isfile(caminho):
+                raise ValueError("Backup inexistente ou inválido.")
+
+            dados_backup = os.stat(caminho)
+
+            if (dados_backup.st_size, dados_backup.st_mtime_ns) != (tamanho, modificacao):
+                raise ValueError("O backup foi alterado desde a solicitação.")
+
+            hash_atual = calcular_hash_backup(caminho)
+
+            if hash_atual != hash_original:
+                raise ValueError("A integridade do backup foi alterada desde a solicitação.")
+
             resultado = restaurar_backup(nome, destino)
             PENDENCIA_RESTAURACAO = None
             return resultado
@@ -857,13 +1500,13 @@ def processar_mensagem(cliente, config, mensagem):
         }
 
         return (
-            "PROPOSTA DE RESTAURAÇÃO DE CONHECIMENTO:\\n\\n"
-            f"Título: {item['titulo']}\\n"
-            f"Versão solicitada: {versao}\\n"
-            f"Conteúdo atual: {item.get('conteudo', '')}\\n"
-            f"Conteúdo da versão: {versao_desejada['conteudo']}\\n"
-            f"Categoria da versão: {versao_desejada['categoria']}\\n\\n"
-            "Para restaurar, digite: confirmar restauração de conhecimento\\n"
+            "PROPOSTA DE RESTAURAÇÃO DE CONHECIMENTO:\n\n"
+            f"Título: {item['titulo']}\n"
+            f"Versão solicitada: {versao}\n"
+            f"Conteúdo atual: {item.get('conteudo', '')}\n"
+            f"Conteúdo da versão: {versao_desejada['conteudo']}\n"
+            f"Categoria da versão: {versao_desejada['categoria']}\n\n"
+            "Para restaurar, digite: confirmar restauração de conhecimento\n"
             "Para cancelar, digite: cancelar restauração de conhecimento"
         )
 
@@ -874,7 +1517,10 @@ def processar_mensagem(cliente, config, mensagem):
         PENDENCIA_ATUALIZACAO = None
         return "Atualização de conhecimento cancelada. O registro antigo foi preservado."
 
-    if texto_normalizado == "confirmar atualizacao de conhecimento":
+    if texto_normalizado in (
+        "confirmar atualizacao de conhecimento",
+        "confirmar atualizacao de conhecimento mesmo assim"
+    ):
         if PENDENCIA_ATUALIZACAO is None:
             return "Não existe atualização pendente."
 
@@ -895,6 +1541,39 @@ def processar_mensagem(cliente, config, mensagem):
             PENDENCIA_ATUALIZACAO = None
             return "O registro foi alterado desde a solicitação. Atualização cancelada por segurança."
 
+        if encontrados[0].get("categoria", "geral") != proposta["categoria_anterior"]:
+            PENDENCIA_ATUALIZACAO = None
+            return "A categoria do registro foi alterada desde a solicitação. Atualização cancelada por segurança."
+
+        if texto_normalizado == "confirmar atualizacao de conhecimento":
+            contradicoes = verificar_contradicoes(
+                proposta["titulo"],
+                proposta["conteudo"]
+            )
+
+            if contradicoes:
+                resposta = [
+                    "ATENÇÃO: encontrei possíveis contradições na atualização:",
+                    "",
+                    "POSSÍVEIS CONTRADIÇÕES:"
+                ]
+
+                for item in contradicoes:
+                    resposta.append(
+                        f"- {item['titulo']} ({item['motivo']})"
+                    )
+
+                resposta.append("")
+                resposta.append(
+                    "Para atualizar mesmo assim, digite: "
+                    "confirmar atualizacao de conhecimento mesmo assim"
+                )
+                resposta.append(
+                    "Para desistir, digite: cancelar atualizacao de conhecimento"
+                )
+
+                return "\n".join(resposta)
+
         resultado = atualizar_conhecimento(
             proposta["titulo"],
             proposta["conteudo"]
@@ -902,7 +1581,6 @@ def processar_mensagem(cliente, config, mensagem):
 
         PENDENCIA_ATUALIZACAO = None
         return resultado
-
     atualizacao = re.match(
         r"^(?:atualize|atualizar)\s+(?:o\s+)?conhecimento\s+(.+?)\s+para\s+(.+)$",
         texto_comando,
@@ -941,6 +1619,7 @@ def processar_mensagem(cliente, config, mensagem):
         PENDENCIA_ATUALIZACAO = {
             "titulo": item["titulo"],
             "conteudo_anterior": item.get("conteudo", ""),
+            "categoria_anterior": item.get("categoria", "geral"),
             "conteudo": conteudo
         }
 
@@ -960,13 +1639,50 @@ def processar_mensagem(cliente, config, mensagem):
     )
 
     if exclusao:
+        if PENDENCIA_EXCLUSAO_CONHECIMENTO is not None:
+            return (
+                "Já existe uma exclusão de conhecimento pendente. "
+                "Confirme ou cancele antes de solicitar outra."
+            )
+
         titulo = exclusao.group(1).strip()
-        PENDENCIA_EXCLUSAO_CONHECIMENTO = titulo
+        conhecimentos = carregar_conhecimentos()
+
+        encontrados = [
+            item for item in conhecimentos
+            if isinstance(item, dict)
+            and normalizar_texto(item.get("titulo", ""))
+            == normalizar_texto(titulo)
+        ]
+
+        if not encontrados:
+            return "Conhecimento não encontrado."
+
+        if len(encontrados) > 1:
+            return "Existem títulos duplicados. Exclusão cancelada."
+
+        item = encontrados[0]
+
+        PENDENCIA_EXCLUSAO_CONHECIMENTO = {
+            "titulo": item["titulo"],
+            "conteudo": item.get("conteudo", ""),
+            "categoria": item.get("categoria", "geral")
+        }
+
         return (
-            f"Você solicitou excluir o conhecimento: {titulo}.\n"
+            f"Você solicitou excluir o conhecimento: {item['titulo']}.\n"
+            f"Conteúdo: {item.get('conteudo', '')}\n"
+            f"Categoria: {item.get('categoria') or 'geral'}\n\n"
             "Para confirmar, digite: confirmo excluir conhecimento\n"
             "Para desistir, digite: cancelar exclusão de conhecimento"
         )
+
+    resposta_planejador = processar_comando_planejador(
+        texto_comando,
+        texto_normalizado
+    )
+    if resposta_planejador is not None:
+        return resposta_planejador
 
     resposta = consultar_memoria(texto_normalizado)
     if resposta is not None:
@@ -984,11 +1700,26 @@ def processar_mensagem(cliente, config, mensagem):
     if resposta is not None:
         return resposta
 
-    resposta_visual_comando = processar_comando_memoria_visual(texto_normalizado)
+    try:
+        resposta_visual_comando = processar_comando_memoria_visual(
+            texto_normalizado
+        )
+    except Exception as erro:
+        print("ERRO AO PROCESSAR COMANDO DA MEMÓRIA VISUAL:", erro)
+        return (
+            "Não foi possível executar o comando da memória visual. "
+            "Consulte o terminal para verificar o erro."
+        )
+
     if resposta_visual_comando is not None:
         return resposta_visual_comando
 
-    resposta_visual = consultar_memoria_visual(texto_normalizado)
+    try:
+        resposta_visual = consultar_memoria_visual(texto_normalizado)
+    except Exception as erro:
+        print("ERRO AO CONSULTAR MEMÓRIA VISUAL:", erro)
+        resposta_visual = None
+
     if resposta_visual is not None:
         return resposta_visual
 
@@ -1038,6 +1769,13 @@ def processar_mensagem(cliente, config, mensagem):
                     "Informe claramente quando uma função ainda não estiver implementada. "
                     f"Seu modelo configurado é {config['ia']['modelo']}, "
                     "utilizando a API da OpenRouter, não execução local offline. "
+                    "A voz do ULTRON é reproduzida pelo aplicativo Android usando "
+                    "a função nativa TextToSpeech. "
+                    "Você pode responder em texto e o aplicativo pode falar sua resposta em voz alta. "
+                    "Nunca diga que é incapaz de falar ou gerar áudio por ser um modelo de texto. "
+                    "Quando perguntarem sobre sua voz, explique que a reprodução é feita pelo aplicativo Android, "
+                    "não diretamente pelo modelo da OpenRouter. "
+
                     "MEMÓRIA DO USUÁRIO:\n"
                     + contexto_perfil
                     + contexto_resumo
@@ -1053,6 +1791,27 @@ def processar_mensagem(cliente, config, mensagem):
     if not texto:
         raise ValueError("A inteligência artificial retornou uma resposta vazia.")
 
+    if re.search(
+        r"\b(?:crie|criar|monte|montar|elabore|elaborar|prepare|preparar|"
+        r"gere|gerar|faca|quero|preciso)\b.{0,100}\bplanos?\b",
+        normalizar_texto(mensagem)
+    ) or re.match(r"^\s*planos?\s*:", normalizar_texto(mensagem)):
+        try:
+            complemento_plano = salvar_plano_da_resposta(
+                cliente,
+                config,
+                mensagem,
+                texto
+            )
+            if complemento_plano:
+                texto += complemento_plano
+        except Exception as erro_plano:
+            print("ERRO AO SALVAR PLANO AUTOMATICAMENTE:", erro_plano)
+            texto += (
+                "\n\nNão foi possível salvar o plano automaticamente. "
+                "A resposta original foi preservada."
+            )
+
     historico = adicionar_mensagem(historico, "assistant", texto)
 
     if len(historico) > 30:
@@ -1067,7 +1826,7 @@ def processar_mensagem(cliente, config, mensagem):
                 resumos
             )
 
-            salvar_resumo([novo_resumo])
+            salvar_resumo(resumos + [novo_resumo])
             historico = reduzir_historico(historico)
             print("MEMÓRIA DE LONGO PRAZO ATUALIZADA.")
 

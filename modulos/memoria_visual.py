@@ -5,11 +5,24 @@ from datetime import datetime
 from pathlib import Path
 import unicodedata
 import re
+import threading
+from functools import wraps
 
 PASTA_PROJETO = Path(__file__).resolve().parent.parent
 ARQUIVO = PASTA_PROJETO / "memoria_visual.json"
 PASTA_BACKUPS = PASTA_PROJETO / "backups"
 LIMITE_REGISTROS = 100
+
+
+TRAVA_MEMORIA_VISUAL = threading.RLock()
+
+
+def proteger_memoria_visual(funcao):
+    @wraps(funcao)
+    def wrapper(*args, **kwargs):
+        with TRAVA_MEMORIA_VISUAL:
+            return funcao(*args, **kwargs)
+    return wrapper
 
 
 def normalizar(texto):
@@ -21,32 +34,186 @@ def normalizar(texto):
     )
 
 
+class MemoriaVisualInvalidaError(Exception):
+    """Indica que a memória visual existente está inválida ou corrompida."""
+
+
+def validar_registros_visuais(registros):
+    if not isinstance(registros, list):
+        raise MemoriaVisualInvalidaError(
+            "A memória visual precisa conter uma lista."
+        )
+
+    if not all(isinstance(registro, dict) for registro in registros):
+        raise MemoriaVisualInvalidaError(
+            "A memória visual contém registros inválidos."
+        )
+
+
+@proteger_memoria_visual
 def carregar_memoria_visual():
+    if ARQUIVO.is_symlink():
+        raise MemoriaVisualInvalidaError(
+            "O arquivo da memória visual é um link simbólico. Operação bloqueada."
+        )
+
     if not ARQUIVO.exists():
         return []
 
-    with open(ARQUIVO, "r", encoding="utf-8") as arquivo:
-        dados = json.load(arquivo)
+    try:
+        with open(ARQUIVO, "r", encoding="utf-8") as arquivo:
+            dados = json.load(arquivo)
 
-    return dados if isinstance(dados, list) else []
+        validar_registros_visuais(dados)
+        return dados
+
+    except MemoriaVisualInvalidaError:
+        raise
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError) as erro:
+        raise MemoriaVisualInvalidaError(
+            f"Não foi possível ler a memória visual: {erro}"
+        ) from erro
 
 
+@proteger_memoria_visual
 def salvar_memoria_visual(registros):
+    validar_registros_visuais(registros)
+
+    if ARQUIVO.is_symlink():
+        raise MemoriaVisualInvalidaError(
+            "O arquivo da memória visual é um link simbólico. Salvamento bloqueado."
+        )
+
+    if PASTA_BACKUPS.is_symlink():
+        raise MemoriaVisualInvalidaError(
+            "A pasta de backups é um link simbólico. Salvamento bloqueado."
+        )
+
     PASTA_BACKUPS.mkdir(exist_ok=True)
 
     if ARQUIVO.exists():
+        try:
+            with open(ARQUIVO, "r", encoding="utf-8") as arquivo:
+                memoria_atual = json.load(arquivo)
+
+            validar_registros_visuais(memoria_atual)
+
+        except MemoriaVisualInvalidaError:
+            raise
+        except (json.JSONDecodeError, OSError, UnicodeDecodeError) as erro:
+            raise MemoriaVisualInvalidaError(
+                f"A memória atual está corrompida. Salvamento bloqueado: {erro}"
+            ) from erro
+
         horario = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         backup = PASTA_BACKUPS / f"memoria_visual_{horario}.bak"
         shutil.copy2(ARQUIVO, backup)
 
     temporario = ARQUIVO.with_suffix(".tmp")
 
-    with open(temporario, "w", encoding="utf-8") as arquivo:
-        json.dump(registros, arquivo, ensure_ascii=False, indent=2)
+    if temporario.is_symlink():
+        raise MemoriaVisualInvalidaError(
+            "O arquivo temporário é um link simbólico. Salvamento bloqueado."
+        )
 
-    os.replace(temporario, ARQUIVO)
+    if temporario.exists() and not temporario.is_file():
+        raise MemoriaVisualInvalidaError(
+            "O caminho temporário não é um arquivo regular."
+        )
+
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+        descritor = os.open(temporario, flags, 0o600)
+
+        with os.fdopen(descritor, "w", encoding="utf-8") as arquivo:
+            json.dump(registros, arquivo, ensure_ascii=False, indent=2)
+
+        os.replace(temporario, ARQUIVO)
+
+    finally:
+        if temporario.exists() and not temporario.is_symlink():
+            temporario.unlink()
 
 
+
+@proteger_memoria_visual
+def restaurar_memoria_visual_segura(registros):
+    validar_registros_visuais(registros)
+
+    if ARQUIVO.is_symlink():
+        raise MemoriaVisualInvalidaError(
+            "A memória visual é um link simbólico. Recuperação bloqueada."
+        )
+
+    if PASTA_BACKUPS.is_symlink():
+        raise MemoriaVisualInvalidaError(
+            "A pasta de backups é um link simbólico. Recuperação bloqueada."
+        )
+
+    memoria_corrompida = False
+    conteudo_corrompido = None
+
+    if ARQUIVO.exists():
+        if not ARQUIVO.is_file():
+            raise MemoriaVisualInvalidaError(
+                "O caminho da memória não é um arquivo regular."
+            )
+
+        try:
+            conteudo_atual = ARQUIVO.read_bytes()
+            dados_atuais = json.loads(conteudo_atual.decode("utf-8"))
+            validar_registros_visuais(dados_atuais)
+
+        except (
+            json.JSONDecodeError,
+            UnicodeDecodeError,
+            MemoriaVisualInvalidaError
+        ):
+            memoria_corrompida = True
+            conteudo_corrompido = conteudo_atual
+
+        except OSError as erro:
+            raise MemoriaVisualInvalidaError(
+                f"Não foi possível verificar a memória atual: {erro}"
+            ) from erro
+
+    if not memoria_corrompida:
+        salvar_memoria_visual(registros)
+        return
+
+    temporario = ARQUIVO.with_suffix(".tmp")
+
+    if temporario.is_symlink() or temporario.exists():
+        raise MemoriaVisualInvalidaError(
+            "O arquivo temporário já existe ou é inseguro. Recuperação bloqueada."
+        )
+
+    PASTA_BACKUPS.mkdir(exist_ok=True)
+
+    horario = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    quarentena = PASTA_BACKUPS / f"memoria_visual_corrompida_{horario}.corrompido"
+
+    flags_quarentena = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    descritor = os.open(quarentena, flags_quarentena, 0o600)
+
+    with os.fdopen(descritor, "wb") as arquivo_quarentena:
+        arquivo_quarentena.write(conteudo_corrompido)
+
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        descritor = os.open(temporario, flags, 0o600)
+
+        with os.fdopen(descritor, "w", encoding="utf-8") as arquivo:
+            json.dump(registros, arquivo, ensure_ascii=False, indent=2)
+
+        os.replace(temporario, ARQUIVO)
+
+    finally:
+        if temporario.exists() and not temporario.is_symlink():
+            temporario.unlink()
+
+
+@proteger_memoria_visual
 def registrar_analise(pergunta, resposta):
     registros = carregar_memoria_visual()
 
@@ -60,6 +227,7 @@ def registrar_analise(pergunta, resposta):
     return True
 
 
+@proteger_memoria_visual
 def consultar_memoria_visual(pergunta):
     texto = normalizar(pergunta)
 
@@ -83,10 +251,38 @@ def consultar_memoria_visual(pergunta):
         "centro", "fundo", "frente", "acima", "abaixo"
     )
 
-    if not any(g in texto for g in gatilhos + referencias + gatilhos_espaciais):
-        return None
+    consulta_visual = any(
+        g in texto
+        for g in gatilhos + referencias + gatilhos_espaciais
+    )
 
     registros = carregar_memoria_visual()
+
+    if not consulta_visual:
+        if not registros:
+            return None
+
+        palavras_consulta = set(re.findall(r"\w+", texto))
+        consulta_por_objeto = False
+
+        for registro in registros:
+            resposta_salva = normalizar(
+                registro.get("resposta", "")
+            )
+
+            if resposta_salva.startswith(
+                "objetos identificados pelo yolov8n:"
+            ):
+                palavras_objetos = set(
+                    re.findall(r"\w+", resposta_salva)
+                )
+
+                if palavras_consulta & palavras_objetos:
+                    consulta_por_objeto = True
+                    break
+
+        if not consulta_por_objeto:
+            return None
 
     if not registros:
         return "Ainda não tenho nenhuma análise de imagem salva."
@@ -184,6 +380,26 @@ PENDENCIA_LIMPEZA_VISUAL = None
 PENDENCIA_RESTAURACAO_VISUAL = None
 
 
+def backup_visual_seguro(caminho):
+    caminho = Path(caminho)
+
+    try:
+        pasta_autorizada = PASTA_BACKUPS.resolve(strict=True)
+        if caminho.is_symlink() or not caminho.is_file():
+            return False
+
+        caminho_real = caminho.resolve(strict=True)
+
+        return (
+            caminho_real.parent == pasta_autorizada
+            and caminho_real.name.startswith("memoria_visual_")
+            and caminho_real.name.endswith(".bak")
+        )
+    except (OSError, RuntimeError):
+        return False
+
+
+@proteger_memoria_visual
 def processar_comando_memoria_visual(comando):
     global PENDENCIA_EXCLUSAO_VISUAL
     global PENDENCIA_LIMPEZA_VISUAL
@@ -199,7 +415,7 @@ def processar_comando_memoria_visual(comando):
 
     if texto == "listar backups visuais":
         backups = sorted(
-            PASTA_BACKUPS.glob("*.bak"),
+            (caminho for caminho in PASTA_BACKUPS.glob("memoria_visual_*.bak") if backup_visual_seguro(caminho)),
             key=lambda caminho: caminho.name,
             reverse=True
         )
@@ -220,9 +436,19 @@ def processar_comando_memoria_visual(comando):
         caminho, conteudo_original = PENDENCIA_RESTAURACAO_VISUAL
         caminho = Path(caminho)
 
-        if not caminho.exists() or caminho.read_text(encoding="utf-8") != conteudo_original:
+        if not backup_visual_seguro(caminho):
             PENDENCIA_RESTAURACAO_VISUAL = None
-            return "O backup mudou ou não existe. Restauração cancelada."
+            return "Backup não seguro ou inexistente. Restauração cancelada."
+
+        try:
+            conteudo_atual = caminho.read_text(encoding="utf-8")
+        except OSError:
+            PENDENCIA_RESTAURACAO_VISUAL = None
+            return "O backup não pôde ser lido. Restauração cancelada."
+
+        if conteudo_atual != conteudo_original:
+            PENDENCIA_RESTAURACAO_VISUAL = None
+            return "O backup mudou. Restauração cancelada."
 
         try:
             dados = json.loads(conteudo_original)
@@ -234,8 +460,11 @@ def processar_comando_memoria_visual(comando):
             PENDENCIA_RESTAURACAO_VISUAL = None
             return "Formato do backup inválido. Restauração cancelada."
 
-        salvar_memoria_visual(dados[-LIMITE_REGISTROS:])
-        PENDENCIA_RESTAURACAO_VISUAL = None
+        try:
+            restaurar_memoria_visual_segura(dados[-LIMITE_REGISTROS:])
+        finally:
+            PENDENCIA_RESTAURACAO_VISUAL = None
+
         return f"Backup restaurado com sucesso: {len(dados[-LIMITE_REGISTROS:])} registro(s)."
 
     restauracao = re.fullmatch(r"restaurar backup visual (\d+)", texto)
@@ -243,7 +472,7 @@ def processar_comando_memoria_visual(comando):
     if restauracao:
         numero = int(restauracao.group(1))
         backups = sorted(
-            PASTA_BACKUPS.glob("*.bak"),
+            (caminho for caminho in PASTA_BACKUPS.glob("memoria_visual_*.bak") if backup_visual_seguro(caminho)),
             key=lambda caminho: caminho.name,
             reverse=True
         )
@@ -252,7 +481,14 @@ def processar_comando_memoria_visual(comando):
             return f"Não existe backup visual de número {numero}."
 
         caminho = backups[numero - 1]
-        conteudo = caminho.read_text(encoding="utf-8")
+
+        if not backup_visual_seguro(caminho):
+            return "Esse backup não é seguro e não pode ser restaurado."
+
+        try:
+            conteudo = caminho.read_text(encoding="utf-8")
+        except OSError:
+            return "Esse backup não pôde ser lido."
 
         try:
             dados = json.loads(conteudo)

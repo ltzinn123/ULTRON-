@@ -5,100 +5,769 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ULTRON</title>
 
+
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --vermelho: #ff263f;
+  --vermelho-claro: #ff5265;
+  --fundo: #050507;
+  --painel: rgba(20, 13, 17, 0.94);
+  --borda: rgba(255, 38, 63, 0.35);
+  --texto: #f5e9eb;
+}
 
 body {
   margin: 0;
-  background: #050b14;
-  color: #00eaff;
+  min-height: 100vh;
+  padding-bottom: 35px;
+  background:
+    radial-gradient(ellipse at 50% 15%, rgba(125, 0, 20, 0.22), transparent 42%),
+    linear-gradient(160deg, #090609, #050507 55%, #100509);
+  color: var(--texto);
   font-family: Arial, sans-serif;
   text-align: center;
 }
 
 header {
-  padding: 25px;
-  font-size: 30px;
-  font-weight: bold;
-  letter-spacing: 5px;
+  padding: 25px 10px 12px;
+  color: #fff;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 9px;
+  text-shadow:
+    0 0 8px var(--vermelho),
+    0 0 22px var(--vermelho),
+    0 0 45px rgba(255, 38, 63, 0.6);
 }
 
 #status {
-  color: #8aaab5;
-  font-size: 13px;
+  display: inline-block;
+  margin: 8px auto 0;
+  padding: 9px 18px;
+  border: 1px solid rgba(255, 38, 63, 0.5);
+  border-radius: 30px;
+  background: rgba(90, 0, 15, 0.25);
+  color: #ff7180;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  box-shadow: 0 0 18px rgba(255, 38, 63, 0.12);
 }
 
+
 .core {
-  width: 150px;
-  height: 150px;
-  border: 3px solid #00eaff;
-  border-radius: 50%;
-  margin: 30px auto;
-  box-shadow: 0 0 25px #00eaff;
+  position: relative;
+  isolation: isolate;
+  width: 175px;
+  height: 175px;
+  margin: 42px auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 45px;
+  perspective: 700px;
+  transform-style: preserve-3d;
+  overflow: visible;
+  animation: pulsar 3s ease-in-out infinite;
+}
+
+/* HUD HOLOGRAFICO DO ULTRON */
+.core-hud {
+  position: absolute;
+  inset: -38px;
+  z-index: 7;
+  border: 1px solid rgba(255, 38, 63, 0.35);
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(255, 38, 63, 0.8) 0deg 1deg,
+      transparent 1deg 12deg
+    );
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent 67%,
+    #000 68% 69%,
+    transparent 70% 84%,
+    #000 85% 86%,
+    transparent 87%
+  );
+  mask: radial-gradient(
+    circle,
+    transparent 67%,
+    #000 68% 69%,
+    transparent 70% 84%,
+    #000 85% 86%,
+    transparent 87%
+  );
+  animation: hud-girar 24s linear infinite;
+  filter: drop-shadow(0 0 5px #ff263f);
+}
+
+@keyframes hud-girar {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* INDICADORES HOLOGRAFICOS */
+.core-hud::before,
+.core-hud::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.core-hud::before {
+  background: repeating-conic-gradient(
+    from 0deg,
+    transparent 0deg 8deg,
+    rgba(255, 255, 255, 0.9) 8.3deg 8.7deg,
+    transparent 9deg 30deg
+  );
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent 73%,
+    #000 74% 77%,
+    transparent 78%
+  );
+  mask: radial-gradient(
+    circle,
+    transparent 73%,
+    #000 74% 77%,
+    transparent 78%
+  );
+  animation: hud-pulsar 2s ease-in-out infinite alternate;
+}
+
+.core-hud::after {
+  inset: 3%;
+  border: 1px dashed rgba(255, 100, 115, 0.65);
+  box-shadow: 0 0 8px rgba(255, 38, 63, 0.5);
+  animation: hud-girar 36s linear infinite reverse;
+}
+
+@keyframes hud-pulsar {
+  from { opacity: 0.3; }
+  to { opacity: 1; }
+}
+
+/* SCANNER HOLOGRAFICO DE ENERGIA */
+.core-scanner {
+  position: absolute;
+  inset: -30px;
+  z-index: 8;
+  border-radius: 50%;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent 48%,
+    #000 49% 51%,
+    transparent 52%
+  );
+  mask: radial-gradient(
+    circle,
+    transparent 48%,
+    #000 49% 51%,
+    transparent 52%
+  );
+}
+
+.core-scanner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 275deg,
+    rgba(255, 38, 63, 0.05) 290deg,
+    rgba(255, 38, 63, 0.8) 330deg,
+    #ffffff 350deg,
+    transparent 360deg
+  );
+  animation: scanner-girar 3s linear infinite;
+  filter: drop-shadow(0 0 8px #ff263f);
+}
+
+@keyframes scanner-girar {
+  to { transform: rotate(360deg); }
+}
+
+.core-orbit {
+  position: absolute;
+  width: 220px;
+  height: 75px;
+  border: 2px solid rgba(255, 38, 63, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 12px #ff263f, inset 0 0 10px #ff263f;
+  pointer-events: none;
+}
+
+.orbit-a {
+  animation: orbita-a 7s linear infinite;
+}
+
+.orbit-b {
+  width: 205px;
+  height: 90px;
+  border-color: rgba(255, 100, 120, 0.85);
+  animation: orbita-b 9s linear infinite;
+}
+
+.orbit-c {
+  width: 185px;
+  height: 110px;
+  border-style: dashed;
+  border-color: rgba(255, 38, 63, 0.7);
+  animation: orbita-c 12s linear infinite;
+}
+
+.core-sphere {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  z-index: 2;
+  background:
+    radial-gradient(circle at 50% 50%,
+      #fff 0%,
+      #ffb0b8 5%,
+      #ff263f 18%,
+      #850015 42%,
+      #160006 72%,
+      #050507 100%);
+  border: 2px solid #ff5265;
+  box-shadow:
+    0 0 12px #ff263f,
+    0 0 30px #ff263f,
+    0 0 55px rgba(255, 38, 63, 0.8),
+    inset 0 0 20px #ff263f;
+  animation: energia-esfera 2s ease-in-out infinite;
+}
+
+.core-sphere::before,
+.core-sphere::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  inset: 12px;
+  border: 2px solid rgba(255, 160, 170, 0.8);
+  box-shadow: 0 0 12px #ff263f;
+}
+
+.core-sphere::before {
+  animation: girar 3s linear infinite;
+}
+
+.core-sphere::after {
+  inset: 25px;
+  background: radial-gradient(circle, #fff, #ff263f 45%, transparent 75%);
+  border: none;
+  box-shadow: 0 0 20px #ff263f;
+}
+
+@keyframes orbita-a {
+  from { transform: rotateX(68deg) rotateZ(0deg); }
+  to { transform: rotateX(68deg) rotateZ(360deg); }
+}
+
+@keyframes orbita-b {
+  from { transform: rotateY(68deg) rotateZ(360deg); }
+  to { transform: rotateY(68deg) rotateZ(0deg); }
+}
+
+@keyframes orbita-c {
+  from { transform: rotateX(45deg) rotateY(45deg) rotateZ(0deg); }
+  to { transform: rotateX(45deg) rotateY(45deg) rotateZ(360deg); }
+}
+
+@keyframes energia-esfera {
+  0%, 100% {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+  50% {
+    filter: brightness(1.5);
+    transform: scale(1.08);
+  }
+}
+
+
+
+/* DESCARGAS ELETRICAS DO NUCLEO */
+.core-lightning {
+  position: absolute;
+  inset: -15px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.core-lightning::before,
+.core-lightning::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 42px;
+  background: linear-gradient(
+    to bottom,
+    #ffffff,
+    #ff8290 35%,
+    #ff263f 75%,
+    transparent
+  );
+  clip-path: polygon(
+    55% 0, 100% 0, 62% 42%,
+    100% 42%, 20% 100%, 40% 53%, 0 53%
+  );
+  filter: drop-shadow(0 0 5px #ff263f)
+          drop-shadow(0 0 10px #ff5265);
+}
+
+.core-lightning::before {
+  top: 18%;
+  left: 17%;
+  animation: raio-pulso-a 0.75s steps(2, end) infinite;
+}
+
+.core-lightning::after {
+  right: 15%;
+  bottom: 16%;
+  animation: raio-pulso-b 0.95s steps(2, end) infinite;
+}
+
+@keyframes raio-pulso-a {
+  0%, 100% {
+    opacity: 0.15;
+    transform: rotate(-25deg) scale(0.7);
+  }
+  35%, 55% {
+    opacity: 1;
+    transform: rotate(-12deg) scale(1.2);
+  }
+}
+
+@keyframes raio-pulso-b {
+  0%, 100% {
+    opacity: 0.1;
+    transform: rotate(155deg) scale(0.7);
+  }
+  45%, 65% {
+    opacity: 1;
+    transform: rotate(170deg) scale(1.25);
+  }
+}
+
+/* CAMPO MAGNETICO DO NUCLEO */
+.core-field {
+  position: absolute;
+  inset: -30px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 50%;
+}
+
+.core-field::before,
+.core-field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid rgba(255, 38, 63, 0.9);
+  border-radius: 50%;
+  box-shadow:
+    0 0 18px rgba(255, 38, 63, 1),
+    0 0 35px rgba(255, 38, 63, 0.75),
+    inset 0 0 18px rgba(255, 38, 63, 0.65);
+}
+
+.core-field::before {
+  animation: campo-expandir-a 2.8s ease-out infinite;
+}
+
+.core-field::after {
+  animation: campo-expandir-b 2.8s ease-out infinite;
+  animation-delay: 1.4s;
+}
+
+@keyframes campo-expandir-a {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes campo-expandir-b {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+/* FILAMENTOS DE ENERGIA MAGNETICA */
+.core-filament {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 100px;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: 50%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    #ff263f 20%,
+    #ffffff 50%,
+    #ff5265 75%,
+    transparent
+  );
+  filter: drop-shadow(0 0 5px #ff263f)
+          drop-shadow(0 0 10px #ff5265);
+  animation: filamento-pulsar 1.8s ease-in-out infinite alternate;
+}
+
+
+/* PULSOS ELETRICOS COM RASTROS LUMINOSOS */
+.core-filament::before,
+.core-filament::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    #ff263f 20%,
+    #ffffff 50%,
+    #ff263f 80%,
+    transparent
+  );
+  filter:
+    drop-shadow(0 0 4px #ffffff)
+    drop-shadow(0 0 9px #ff263f)
+    drop-shadow(0 0 16px #ff263f);
+}
+
+.core-filament::before {
+  animation: pulso-centro-ponta-a 1.2s ease-out infinite;
+}
+
+.core-filament::after {
+  animation: pulso-centro-ponta-b 1.2s ease-out infinite;
+  animation-delay: 0.25s;
+}
+
+@keyframes pulso-centro-ponta-a {
+  0% { top: 50%; opacity: 0; }
+  15% { opacity: 1; }
+  100% { top: -15%; opacity: 0; }
+}
+
+@keyframes pulso-centro-ponta-b {
+  0% { top: 50%; opacity: 0; }
+  15% { opacity: 1; }
+  100% { top: 115%; opacity: 0; }
+}
+
+.filament-a { transform: translate(-50%, -50%) rotate(0deg); }
+.filament-b { transform: translate(-50%, -50%) rotate(90deg); }
+.filament-c { transform: translate(-50%, -50%) rotate(180deg); }
+.filament-d { transform: translate(-50%, -50%) rotate(270deg); }
+
+@keyframes filamento-pulsar {
+  from {
+    opacity: 0.3;
+    filter: brightness(0.8) drop-shadow(0 0 4px #ff263f);
+  }
+  to {
+    opacity: 1;
+    filter: brightness(1.8) drop-shadow(0 0 12px #ff263f);
+  }
+}
+
+/* CAMADA DE PLASMA E PARTICULAS */
+.core-particles {
+  position: absolute;
+  inset: -45px;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 20% 30%, #ff5265 0 2px, transparent 3px),
+    radial-gradient(circle at 75% 20%, #ff263f 0 2px, transparent 3px),
+    radial-gradient(circle at 85% 65%, #ff8290 0 1.5px, transparent 3px),
+    radial-gradient(circle at 25% 80%, #ff263f 0 2px, transparent 3px),
+    radial-gradient(circle at 50% 5%, #fff 0 1px, transparent 3px),
+    radial-gradient(circle at 5% 55%, #ff5265 0 1.5px, transparent 3px);
+  filter: drop-shadow(0 0 5px #ff263f);
+  animation: particulas-girar 8s linear infinite;
+}
+
+.core-plasma {
+  position: absolute;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255,255,255,0.22) 0%,
+    rgba(255,38,63,0.25) 35%,
+    rgba(255,0,35,0.12) 60%,
+    transparent 75%
+  );
+  filter: blur(5px);
+  animation: plasma-pulsar 2.4s ease-in-out infinite;
+}
+
+@keyframes particulas-girar {
+  from { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  to { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes plasma-pulsar {
+  0%, 100% { opacity: 0.55; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1.16); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .core-particles,
+  .core-plasma {
+    animation: none;
+  }
+}
+
+
+/* ARCOS ELETRICOS SEGMENTADOS */
+.core-arc {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  border: 3px dashed transparent;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 0 7px #ff263f);
+}
+
+.core-arc.arc-one {
+  width: 145px;
+  height: 145px;
+  margin-left: -72.5px;
+  margin-top: -72.5px;
+  border-top-color: #ff263f;
+  border-right-color: rgba(255, 70, 95, 0.95);
+  animation: arco-girar-um 1.5s linear infinite,
+             arco-piscar 0.8s ease-in-out infinite alternate;
+}
+
+.core-arc.arc-two {
+  width: 125px;
+  height: 125px;
+  margin-left: -62.5px;
+  margin-top: -62.5px;
+  border-bottom-color: #ff8290;
+  border-left-color: #ff263f;
+  animation: arco-girar-dois 1.1s linear infinite,
+             arco-piscar 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes arco-girar-um {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes arco-girar-dois {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes arco-piscar {
+  from { opacity: 0.45; filter: brightness(0.8) drop-shadow(0 0 4px #ff263f); }
+  to { opacity: 1; filter: brightness(1.8) drop-shadow(0 0 12px #ff263f); }
 }
 
 main {
-  padding: 15px;
-  max-width: 600px;
+  width: 100%;
+  max-width: 650px;
   margin: auto;
+  padding: 12px 16px;
 }
 
-.secao {
-  background: #0b1724;
-  border: 1px solid #12384a;
-  border-radius: 14px;
-  padding: 16px;
-  margin-bottom: 20px;
+/* PAINEL DE MONITORAMENTO DO ULTRON */
+.monitoramento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px auto;
+  max-width: 520px;
 }
 
-h3 {
-  color: #00eaff;
+.monitor-item {
+  padding: 14px 10px;
+  border: 1px solid rgba(255, 38, 63, 0.4);
+  border-radius: 12px;
+  background: rgba(35, 5, 12, 0.55);
+  box-shadow: inset 0 0 16px rgba(255, 38, 63, 0.08);
+  text-align: center;
+}
+
+.monitor-label {
+  color: #ff7180;
+  font-size: 10px;
   letter-spacing: 2px;
 }
 
-#resposta, #respostaVisao {
-  min-height: 70px;
-  padding: 15px;
-  color: white;
-  background: #101d2b;
-  border-radius: 12px;
+.monitor-value {
+  display: block;
+  margin-top: 8px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: bold;
+  text-shadow: 0 0 10px #ff263f;
+}
+
+.monitor-bar {
+  height: 5px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.monitor-fill {
+  width: 85%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff263f, #ffffff);
+  box-shadow: 0 0 10px #ff263f;
+  animation: energia-monitor 2s ease-in-out infinite alternate;
+}
+
+@keyframes energia-monitor {
+  from { width: 65%; }
+  to { width: 95%; }
+}
+
+.secao {
+  margin-bottom: 22px;
+  padding: 20px;
+  border: 1px solid var(--borda);
+  border-radius: 18px;
+  background: var(--painel);
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.45),
+    inset 0 0 22px rgba(255, 38, 63, 0.035);
+  text-align: center;
+  backdrop-filter: blur(10px);
+}
+
+h3 {
+  margin: 5px 0 18px;
+  color: var(--vermelho-claro);
+  font-size: 17px;
+  letter-spacing: 3px;
+  text-shadow: 0 0 12px rgba(255, 38, 63, 0.5);
+}
+
+p {
+  color: #c5afb4;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#resposta,
+#respostaVisao {
+  min-height: 75px;
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid rgba(255, 38, 63, 0.17);
+  border-radius: 13px;
+  background: rgba(5, 5, 8, 0.8);
+  color: #f5e9eb;
   text-align: left;
-  margin: 15px 0;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-input, textarea {
+input,
+textarea {
+  display: block;
   width: 100%;
-  padding: 14px;
-  margin: 7px 0;
-  border-radius: 10px;
-  border: 1px solid #00eaff;
-  background: #101d2b;
+  margin: 10px 0;
+  padding: 15px;
+  border: 1px solid rgba(255, 38, 63, 0.4);
+  border-radius: 12px;
+  outline: none;
+  background: #0c090c;
   color: white;
+  font-size: 15px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--vermelho-claro);
+  box-shadow: 0 0 13px rgba(255, 38, 63, 0.22);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #806b71;
 }
 
 textarea {
-  min-height: 65px;
+  min-height: 85px;
   resize: vertical;
 }
 
 button {
-  padding: 13px 16px;
-  margin: 5px;
-  border: 0;
-  border-radius: 10px;
-  background: #00c8e8;
-  color: #001018;
+  min-height: 44px;
+  margin: 5px 3px;
+  padding: 12px 17px;
+  border: 1px solid #ff596b;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #e81732, #8e071b);
+  color: white;
+  font-size: 12px;
   font-weight: bold;
+  letter-spacing: 1px;
+  box-shadow: 0 0 13px rgba(255, 38, 63, 0.2);
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+button:active {
+  transform: scale(0.96);
+  box-shadow: 0 0 20px rgba(255, 38, 63, 0.55);
 }
 
 button:disabled {
-  opacity: .5;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 #previa {
@@ -106,23 +775,156 @@ button:disabled {
   max-width: 100%;
   max-height: 300px;
   margin: 15px auto;
-  border-radius: 12px;
-  border: 1px solid #00eaff;
+  border: 1px solid var(--vermelho);
+  border-radius: 13px;
+  box-shadow: 0 0 18px rgba(255, 38, 63, 0.2);
 }
 
 input[type="file"] {
   display: none;
 }
+
+@keyframes energia-core {
+  0%, 100% {
+    filter: brightness(1) drop-shadow(0 0 8px #ff263f);
+  }
+  50% {
+    filter: brightness(1.35) drop-shadow(0 0 22px #ff263f);
+  }
+}
+
+@keyframes pulsar {
+  0%, 100% {
+    box-shadow:
+      0 0 12px var(--vermelho),
+      0 0 30px rgba(255, 38, 63, 0.4),
+      inset 0 0 20px rgba(255, 38, 63, 0.2);
+  }
+  50% {
+    box-shadow:
+      0 0 20px var(--vermelho),
+      0 0 48px rgba(255, 38, 63, 0.7),
+      inset 0 0 30px rgba(255, 38, 63, 0.35);
+  }
+}
+
+@keyframes girar {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbitar {
+  from { transform: rotateX(68deg) rotateZ(0deg); }
+  to { transform: rotateX(68deg) rotateZ(360deg); }
+}
+
+@keyframes orbitar-inverso {
+  from { transform: rotateY(68deg) rotateZ(360deg); }
+  to { transform: rotateY(68deg) rotateZ(0deg); }
+}
+
+@media (max-width: 480px) {
+  header {
+    font-size: 29px;
+    letter-spacing: 7px;
+  }
+
+  .core {
+    width: 150px;
+    height: 150px;
+    margin: 25px auto;
+  }
+
+  main {
+    padding: 10px;
+  }
+
+  .secao {
+    padding: 15px;
+  }
+
+  button {
+    padding: 12px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+
+  .core-arc.arc-one {
+    animation: arco-girar-um 1.5s linear infinite,
+               arco-piscar 0.8s ease-in-out infinite alternate !important;
+  }
+
+  .core-arc.arc-two {
+    animation: arco-girar-dois 1.1s linear infinite,
+               arco-piscar 0.6s ease-in-out infinite alternate !important;
+  }
+}
+
 </style>
+
 </head>
 
 <body>
 
 <header>ULTRON</header>
 <div id="status">SISTEMA AGUARDANDO</div>
-<div class="core">U</div>
+<div class="core" role="img" aria-label="Núcleo holográfico vermelho do ULTRON">
+  <span class="core-field"></span>
+  <span class="core-hud"></span>
+  <span class="core-scanner"></span>
+  <span class="core-plasma"></span>
+  <span class="core-particles"></span>
+  <span class="core-lightning"></span>
+  <span class="core-orbit orbit-a"></span>
+  <span class="core-orbit orbit-b"></span>
+  <span class="core-orbit orbit-c"></span>
+  <span class="core-filament filament-a"></span>
+  <span class="core-filament filament-b"></span>
+  <span class="core-filament filament-c"></span>
+  <span class="core-filament filament-d"></span>
+  <span class="core-sphere"></span>
+  <span class="core-arc arc-one"></span>
+  <span class="core-arc arc-two"></span>
+</div>
 
 <main>
+
+<section class="secao">
+<h3>MONITORAMENTO DO NÚCLEO</h3>
+<p style="color:#999;font-size:11px;letter-spacing:1px;">
+INDICADORES VISUAIS DA INTERFACE
+</p>
+
+<div class="monitoramento">
+  <div class="monitor-item">
+    <span class="monitor-label">ENERGIA</span>
+    <strong class="monitor-value" id="monitorEnergia">ATIVA</strong>
+    <div class="monitor-bar"><div class="monitor-fill"></div></div>
+  </div>
+
+  <div class="monitor-item">
+    <span class="monitor-label">SISTEMA</span>
+    <strong class="monitor-value" id="monitorSistema">ONLINE</strong>
+  </div>
+
+  <div class="monitor-item">
+    <span class="monitor-label">SCANNER</span>
+    <strong class="monitor-value" id="monitorScanner">ATIVO</strong>
+  </div>
+
+  <div class="monitor-item">
+    <span class="monitor-label">NÚCLEO</span>
+    <strong class="monitor-value" id="monitorNucleo">ESTÁVEL</strong>
+  </div>
+</div>
+</section>
 
 <section class="secao">
 <h3>INTELIGÊNCIA</h3>
@@ -133,6 +935,8 @@ input[type="file"] {
 
 <button onclick="enviar()">ENVIAR</button>
 <button onclick="ouvir()">MICROFONE</button>
+<button onclick="pararOuvir()">PARAR MICROFONE</button>
+<button onclick="pararFala()">PARAR FALA</button>
 </section>
 
 <section class="secao">
@@ -162,6 +966,10 @@ input[type="file"] {
 ANALISAR IMAGEM
 </button>
 
+<button id="lerTextoBtn" onclick="reconhecerTexto()">
+LER TEXTO (OCR)
+</button>
+
 <div id="respostaVisao">
 Aguardando uma imagem.
 </div>
@@ -170,7 +978,117 @@ Aguardando uma imagem.
 </main>
 
 <script>
+window.pedidoNotificacoes = "";
+
+window.receberNotificacoes = function(json) {
+  const resposta = document.getElementById("resposta");
+  const status = document.getElementById("status");
+
+  try {
+    const notificacoes = JSON.parse(json);
+    const pedido = window.pedidoNotificacoes || "";
+    window.pedidoNotificacoes = "";
+
+    const normalizar = texto => String(texto || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
+    const consulta = normalizar(pedido);
+
+    let filtradas = notificacoes.slice().sort(
+      (a, b) => Number(b.horario) - Number(a.horario)
+    );
+
+    if (consulta.includes("whatsapp")) {
+      filtradas = filtradas.filter(item =>
+        normalizar(item.aplicativo).includes("whatsapp") ||
+        normalizar(item.titulo).includes("whatsapp")
+      );
+    }
+
+    if (/\bhoje\b/.test(consulta)) {
+      const agora = new Date();
+
+      filtradas = filtradas.filter(item => {
+        const data = new Date(Number(item.horario));
+
+        return data.getDate() === agora.getDate() &&
+          data.getMonth() === agora.getMonth() &&
+          data.getFullYear() === agora.getFullYear();
+      });
+    }
+
+    const ehContagem =
+      /(quantos|quantas|numero|total)/.test(consulta);
+
+    const ehUltima =
+      /(ultima|mais recente)/.test(consulta);
+
+    const ehLeitura =
+      /(ler|leia|leitura)/.test(consulta);
+
+    if (ehContagem) {
+      const mensagem = "Encontrei " + filtradas.length +
+        " notificações" +
+        (consulta.includes("hoje") ? " hoje." : ".");
+
+      resposta.textContent = mensagem;
+      status.textContent = "CONTAGEM DE NOTIFICAÇÕES";
+      falar(mensagem);
+      return;
+    }
+
+    if (filtradas.length === 0) {
+      const mensagem = "Não encontrei notificações correspondentes à sua consulta.";
+      resposta.textContent = mensagem;
+      status.textContent = "NENHUMA NOTIFICAÇÃO";
+      falar(mensagem);
+      return;
+    }
+
+    let selecionadas = ehUltima
+      ? filtradas.slice(0, 1)
+      : ehLeitura
+        ? filtradas.slice(0, 5)
+        : filtradas;
+
+    resposta.textContent = selecionadas.map((item, indice) => {
+      const horario = new Date(Number(item.horario))
+        .toLocaleString("pt-BR");
+
+      return (indice + 1) + ". Aplicativo: " + item.aplicativo +
+        "\nTítulo: " + (item.titulo || "Sem título") +
+        "\nMensagem: " + (item.texto || "Sem conteúdo") +
+        "\nHorário: " + horario;
+    }).join("\n\n");
+
+    status.textContent = "NOTIFICAÇÕES CONSULTADAS";
+
+    if (ehUltima) {
+      const item = selecionadas[0];
+      falar("A última notificação veio de " +
+        item.aplicativo + ". " +
+        (item.titulo || "") + ". " +
+        (item.texto || "Sem conteúdo."));
+    } else if (ehLeitura) {
+      falar(selecionadas.map(item =>
+        (item.titulo || "") + ". " +
+        (item.texto || "Sem conteúdo")
+      ).join(". Próxima notificação. "));
+    } else {
+      falar("Encontrei " + filtradas.length +
+        " notificações. Os detalhes estão na tela.");
+    }
+
+  } catch (erro) {
+    resposta.textContent = "Não foi possível exibir as notificações.";
+    status.textContent = "ERRO";
+  }
+};
+
 async function enviar() {
+  console.log("ULTRON DEBUG: função enviar() executada");
   const campo = document.getElementById("mensagem");
   const resposta = document.getElementById("resposta");
   const status = document.getElementById("status");
@@ -178,8 +1096,204 @@ async function enviar() {
 
   if (!mensagem) return;
 
+  if (/(notificaç|notificac|mensagens?.*whatsapp|whatsapp.*mensagens?)/i.test(mensagem)) {
+    campo.value = "";
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.consultarNotificacoes === "function") {
+      window.pedidoNotificacoes = mensagem;
+      resposta.textContent = "Analisando suas notificações...";
+      status.textContent = "CONSULTANDO NOTIFICAÇÕES";
+      window.AndroidULTRON.consultarNotificacoes();
+    } else {
+      resposta.textContent = "Consulta de notificações indisponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+  if (/(quantos|quantas|numero|número|total).*(aplicativos|aplicativo|apps|app)|(aplicativos|aplicativo|apps|app).*(quantos|quantas|numero|número|total)/i.test(mensagem)) {
+    campo.value = "";
+    window.modoConsultaAplicativos = "quantidade";
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.listarAplicativosInstalados === "function") {
+      resposta.textContent = "Contando aplicativos instalados...";
+      status.textContent = "CONTANDO APLICATIVOS";
+      window.AndroidULTRON.listarAplicativosInstalados();
+    } else {
+      window.modoConsultaAplicativos = null;
+      resposta.textContent = "Consulta de aplicativos indisponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+  if (/(listar|liste|quais|mostrar|mostre|consultar).*(aplicativos|aplicativo|apps|app)|(aplicativos|aplicativo|apps|app).*(instalados|instalado|lista|listar|quais)/i.test(mensagem)) {
+    campo.value = "";
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.listarAplicativosInstalados === "function") {
+      resposta.textContent = "Consultando aplicativos instalados...";
+      status.textContent = "CONSULTANDO APLICATIVOS";
+      window.AndroidULTRON.listarAplicativosInstalados();
+    } else {
+      resposta.textContent = "A consulta de aplicativos não está disponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+
+  if (/(modelo|fabricante|versao do android|versão do android|nivel da bateria|nível da bateria|porcentagem da bateria|quanto.*bateria|informacoes.*celular|informações.*celular)/i.test(mensagem)) {
+    campo.value = "";
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.consultarInformacoesDispositivo === "function") {
+      resposta.textContent = "Consultando informações do dispositivo...";
+      status.textContent = "CONSULTANDO DISPOSITIVO";
+      window.AndroidULTRON.consultarInformacoesDispositivo();
+    } else {
+      resposta.textContent = "Consulta de informações indisponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+
+  if (/(wi-?fi|internet|conexao|conexão|conectado|conectada|rede)/i.test(mensagem)) {
+    campo.value = "";
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.consultarConexaoRede === "function") {
+      resposta.textContent = "Consultando conexão de rede...";
+      status.textContent = "CONSULTANDO REDE";
+      window.AndroidULTRON.consultarConexaoRede();
+    } else {
+      resposta.textContent = "Consulta de rede indisponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+  if (/(aumentar|aumente|subir|suba|diminuir|diminua|baixar|baixe|maximo|maxim[oô]|mínimo|minimo).*(brilho)|(brilho).*(aumentar|aumente|subir|suba|diminuir|diminua|baixar|baixe|maximo|maxim[oô]|mínimo|minimo)|^(ultron[\s,]*)?(brilho no máximo|brilho no minimo)$/i.test(mensagem)) {
+    campo.value = "";
+
+    let acao = "aumentar";
+
+    if (/(máximo|maximo)/i.test(mensagem)) {
+      acao = "maximo";
+    } else if (/(mínimo|minimo)/i.test(mensagem)) {
+      acao = "minimo";
+    } else if (/(diminuir|diminua|baixar|baixe)/i.test(mensagem)) {
+      acao = "diminuir";
+    }
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.controlarBrilho === "function") {
+      resposta.textContent = "Ajustando o brilho...";
+      status.textContent = "CONTROLANDO BRILHO";
+      window.AndroidULTRON.controlarBrilho(acao);
+    } else {
+      resposta.textContent = "Controle de brilho indisponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+  if (/(aumentar|aumente|subir|suba|diminuir|diminua|baixar|baixe|maximo|maximo|maxim[oô]|mínimo|minimo).*(volume)|(volume).*(aumentar|aumente|subir|suba|diminuir|diminua|baixar|baixe|maximo|maxim[oô]|mínimo|minimo)|^(ultron[\s,]*)?(volume no máximo|volume no minimo)$/i.test(mensagem)) {
+    campo.value = "";
+
+    let acao = "aumentar";
+
+    if (/(máximo|maximo)/i.test(mensagem)) {
+      acao = "maximo";
+    } else if (/(mínimo|minimo)/i.test(mensagem)) {
+      acao = "minimo";
+    } else if (/(diminuir|diminua|baixar|baixe)/i.test(mensagem)) {
+      acao = "diminuir";
+    }
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.controlarVolume === "function") {
+      resposta.textContent = "Ajustando o volume...";
+      status.textContent = "CONTROLANDO VOLUME";
+      window.AndroidULTRON.controlarVolume(acao);
+    } else {
+      resposta.textContent = "Controle de volume indisponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+  if (/^(ultron[\s,]*)?(abrir|abra|abre|iniciar|inicie|executar|execute)\s+/i.test(mensagem)
+      && !/bluetooth/i.test(mensagem)) {
+    campo.value = "";
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.abrirAplicativo === "function") {
+      resposta.textContent = "Preparando abertura do aplicativo...";
+      status.textContent = "ABRINDO APLICATIVO";
+      window.AndroidULTRON.abrirAplicativo(mensagem);
+    } else {
+      resposta.textContent = "A função de abertura de aplicativos não está disponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+
+
+
+  if (/(listar|quais|mostrar|consultar).*(dispositivo|bluetooth)|(dispositivo|bluetooth).*(paread|listar|quais|mostrar|consultar)/i.test(mensagem)) {
+    campo.value = "";
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.listarDispositivosPareados === "function") {
+      resposta.textContent = "Consultando dispositivos pareados...";
+      status.textContent = "CONSULTANDO BLUETOOTH";
+      window.AndroidULTRON.listarDispositivosPareados();
+    } else {
+      resposta.textContent = "Função de consulta de dispositivos indisponível.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+    return;
+  }
+
+  if (/bluetooth/i.test(mensagem) &&
+      /abrir|configura|ativar|ligar/i.test(mensagem)) {
+
+    campo.value = "";
+
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.abrirConfiguracoesBluetooth === "function") {
+
+      resposta.textContent = "Abrindo configurações do Bluetooth...";
+      status.textContent = "ABRINDO CONFIGURAÇÕES";
+      window.AndroidULTRON.abrirConfiguracoesBluetooth();
+
+    } else {
+      resposta.textContent = "ERRO: função Bluetooth não disponível no Android.";
+      status.textContent = "FALHA NA INTEGRAÇÃO";
+    }
+
+    return;
+  }
+
+  if (/bluetooth/i.test(mensagem) &&
+      /ligad|desligad|estado|status|ativad|desativad/i.test(mensagem)) {
+    if (window.AndroidULTRON &&
+        typeof window.AndroidULTRON.consultarBluetooth === "function") {
+      resposta.textContent = "Consultando o Bluetooth...";
+      status.textContent = "VERIFICANDO BLUETOOTH";
+      campo.value = "";
+      window.AndroidULTRON.consultarBluetooth();
+      return;
+    }
+  }
+
   resposta.textContent = "ULTRON está pensando...";
-  status.textContent = "PROCESSANDO";
+  definirEstado("processando");
   campo.value = "";
 
   try {
@@ -189,19 +1303,25 @@ async function enviar() {
       body: JSON.stringify({mensagem})
     });
 
+    console.log("ULTRON DEBUG: HTTP", conexao.status);
     const dados = await conexao.json();
+    console.log("ULTRON DEBUG: JSON", JSON.stringify(dados));
 
     if (!conexao.ok) {
       throw new Error(dados.erro || "Erro na conexão");
     }
 
+    console.log("ULTRON DEBUG: elemento resposta", !!resposta);
     resposta.textContent = dados.resposta;
-    status.textContent = "ULTRON ONLINE";
+    console.log("ULTRON DEBUG: texto exibido", resposta.textContent);
+    definirEstado("aguardando");
     falar(dados.resposta);
 
   } catch (erro) {
-    resposta.textContent = "Erro: " + erro.message;
-    status.textContent = "ERRO NA CONEXÃO";
+    resposta.textContent = "Não foi possível obter uma resposta. " + erro.message;
+    definirEstado("erro", "FALHA AO PROCESSAR");
+
+    console.error("ULTRON:", erro);
   }
 }
 
@@ -252,7 +1372,7 @@ async function analisarImagem() {
 
   botao.disabled = true;
   resposta.textContent = "ULTRON está analisando a imagem...";
-  status.textContent = "ANALISANDO IMAGEM";
+  definirEstado("analisando");
 
   try {
     const conexao = await fetch("/analisar-imagem", {
@@ -267,25 +1387,73 @@ async function analisarImagem() {
     }
 
     resposta.textContent = resultado.resposta;
-    status.textContent = "ULTRON ONLINE";
+    definirEstado("aguardando");
     falar(resultado.resposta);
 
   } catch (erro) {
     resposta.textContent = "Erro: " + erro.message;
-    status.textContent = "ERRO NA ANÁLISE";
+    definirEstado("erro", "ERRO NA ANÁLISE");
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+async function reconhecerTexto() {
+  const arquivo = document.getElementById("arquivoImagem").files[0];
+  const resposta = document.getElementById("respostaVisao");
+  const status = document.getElementById("status");
+  const botao = document.getElementById("lerTextoBtn");
+
+  if (!arquivo) {
+    resposta.textContent = "Primeiro capture ou escolha uma imagem.";
+    return;
+  }
+
+  const dados = new FormData();
+  dados.append("imagem", arquivo);
+  dados.append("idioma", "por");
+
+  botao.disabled = true;
+  resposta.textContent = "ULTRON está lendo o texto da imagem...";
+  definirEstado("reconhecendo");
+
+  try {
+    const conexao = await fetch("/reconhecer-texto", {
+      method: "POST",
+      body: dados
+    });
+
+    const resultado = await conexao.json();
+
+    if (!conexao.ok) {
+      throw new Error(resultado.erro || "Falha no reconhecimento OCR");
+    }
+
+    resposta.textContent = resultado.resposta;
+    definirEstado("aguardando");
+
+  } catch (erro) {
+    resposta.textContent = "Erro: " + erro.message;
+    definirEstado("erro", "ERRO NO OCR");
   } finally {
     botao.disabled = false;
   }
 }
 
 function ouvir() {
+  if (window.AndroidULTRON &&
+      typeof window.AndroidULTRON.ouvir === "function") {
+    definirEstado("ouvindo");
+    window.AndroidULTRON.ouvir();
+    return;
+  }
+
   const Reconhecimento =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
 
   if (!Reconhecimento) {
-    document.getElementById("status").textContent =
-      "Reconhecimento de voz indisponível.";
+    definirEstado("erro", "RECONHECIMENTO DE VOZ INDISPONÍVEL");
     return;
   }
 
@@ -294,41 +1462,209 @@ function ouvir() {
   voz.continuous = false;
   voz.interimResults = false;
 
-  document.getElementById("status").textContent =
-    "ESTOU OUVINDO...";
+  definirEstado("ouvindo");
 
   voz.onresult = function(e) {
     const mensagem = e.results[0][0].transcript.trim();
-
     document.getElementById("mensagem").value = mensagem;
-
-    if (mensagem) {
-      enviar();
-    }
+    if (mensagem) enviar();
   };
 
   voz.onend = function() {
-    if (
-      document.getElementById("status").textContent ===
-      "ESTOU OUVINDO..."
-    ) {
-      document.getElementById("status").textContent =
-        "SISTEMA AGUARDANDO";
+    if (document.getElementById("status").textContent ===
+        "OUVINDO SUA VOZ") {
+      definirEstado("aguardando");
     }
   };
 
   voz.onerror = function(e) {
-    document.getElementById("status").textContent =
-      "ERRO DE VOZ: " + e.error;
+    definirEstado("erro", "ERRO DE VOZ: " + e.error);
   };
 
   voz.start();
 }
 
+
+window.receberDispositivosBluetooth = function(dados) {
+  const resposta = document.getElementById("resposta");
+  const status = document.getElementById("status");
+
+  try {
+    const dispositivos = JSON.parse(dados);
+    const nomes = dispositivos.map(item => item.nome);
+
+    if (nomes.length === 0) {
+      resposta.textContent = "Nenhum dispositivo pareado foi encontrado.";
+      status.textContent = "CONSULTA CONCLUÍDA";
+      falar("Não encontrei dispositivos Bluetooth pareados.");
+      return;
+    }
+
+    const mensagem = "Dispositivos pareados: " + nomes.join(", ");
+    resposta.textContent = mensagem;
+    status.textContent = nomes.length + " DISPOSITIVO(S) ENCONTRADO(S)";
+    falar(mensagem);
+
+  } catch (erro) {
+    resposta.textContent = "Não foi possível interpretar a lista de dispositivos.";
+    status.textContent = "ERRO NA CONSULTA";
+    falar("Ocorreu um erro ao consultar os dispositivos pareados.");
+  }
+};
+
+
+
+window.receberAplicativosInstalados = function(nomes) {
+  console.log("DIAGNOSTICO CONTAGEM:", window.modoConsultaAplicativos, Array.isArray(nomes), nomes.length);
+  if (window.modoConsultaAplicativos === "quantidade") {
+    window.modoConsultaAplicativos = null;
+    const total = Array.isArray(nomes) ? nomes.length : 0;
+    const mensagem = "Você tem " + total + " aplicativos instalados.";
+    document.getElementById("resposta").textContent = mensagem;
+    document.getElementById("status").textContent = "CONTAGEM CONCLUÍDA";
+    falar(mensagem);
+    return;
+  }
+
+
+  const resposta = document.getElementById("resposta");
+  const status = document.getElementById("status");
+
+  if (!Array.isArray(nomes) || nomes.length === 0) {
+    resposta.textContent = "Nenhum aplicativo com inicialização disponível foi encontrado.";
+    status.textContent = "CONSULTA CONCLUÍDA";
+    falar("Não encontrei aplicativos disponíveis.");
+    return;
+  }
+
+  const mensagem = "Encontrei " + nomes.length +
+    " aplicativos instalados: " + nomes.join(", ");
+
+  resposta.textContent = mensagem;
+  status.textContent = nomes.length + " APLICATIVOS ENCONTRADOS";
+  falar(mensagem);
+};
+
+window.receberAcaoAndroid = function(mensagem) {
+  document.getElementById("resposta").textContent = mensagem;
+  document.getElementById("status").textContent = "ULTRON ONLINE";
+};
+
+window.receberBluetooth = function(mensagem) {
+  const resposta = document.getElementById("resposta");
+  const status = document.getElementById("status");
+
+  resposta.textContent = mensagem;
+  status.textContent = "ULTRON ONLINE";
+  falar(mensagem);
+};
+
+window.receberTranscricao = function(mensagem) {
+  document.getElementById("mensagem").value = mensagem;
+  if (mensagem.trim()) enviar();
+};
+
+const estadosULTRON = {
+  aguardando: "ULTRON ONLINE",
+  ouvindo: "OUVINDO SUA VOZ",
+  processando: "PROCESSANDO",
+  falando: "ULTRON FALANDO",
+  erro: "ERRO"
+};
+
+function atualizarPainelMonitoramento(estado, detalhe = "") {
+  const energia = document.getElementById("monitorEnergia");
+  const sistema = document.getElementById("monitorSistema");
+  const scanner = document.getElementById("monitorScanner");
+  const nucleo = document.getElementById("monitorNucleo");
+
+  if (!energia || !sistema || !scanner || !nucleo) return;
+
+  const estados = {
+    aguardando: ["ATIVA", "ONLINE", "AGUARDANDO", "ESTÁVEL"],
+    ouvindo: ["ATIVA", "OUVINDO", "AGUARDANDO", "ATIVO"],
+    processando: ["ATIVA", "PROCESSANDO", "AGUARDANDO", "PROCESSANDO"],
+    analisando: ["ATIVA", "ANALISANDO", "ESCANEANDO", "ANALISANDO"],
+    reconhecendo: ["ATIVA", "RECONHECENDO", "LENDO TEXTO", "ATIVO"],
+    falando: ["ATIVA", "FALANDO", "AGUARDANDO", "ATIVO"],
+    erro: ["ATIVA", "ERRO", "INATIVO", "ATENÇÃO"]
+  };
+
+  const valores = estados[estado] || estados.aguardando;
+
+  energia.textContent = valores[0];
+  sistema.textContent = detalhe || valores[1];
+  scanner.textContent = valores[2];
+  nucleo.textContent = valores[3];
+}
+
+function definirEstado(estado, detalhe = "") {
+  const status = document.getElementById("status");
+
+  if (!status) return;
+
+  status.textContent =
+    detalhe || estadosULTRON[estado] || estado.toUpperCase();
+
+  atualizarPainelMonitoramento(estado, detalhe);
+}
+
+window.atualizarStatus = function(texto) {
+  if (texto.toUpperCase().includes("OUVINDO")) {
+    definirEstado("ouvindo");
+    return;
+  }
+
+  if (texto.toUpperCase().includes("PROCESSANDO")) {
+    definirEstado("processando");
+    return;
+  }
+
+  if (texto.toUpperCase().includes("ONLINE") ||
+      texto.toUpperCase().includes("AGUARDANDO")) {
+    definirEstado("aguardando");
+    return;
+  }
+
+  document.getElementById("status").textContent = texto;
+};
+
+window.erroReconhecimento = function(texto) {
+  definirEstado("erro", texto);
+};
+
+function pararOuvir() {
+  if (window.AndroidULTRON &&
+      typeof window.AndroidULTRON.pararOuvir === "function") {
+    window.AndroidULTRON.pararOuvir();
+  }
+
+  definirEstado("aguardando", "MICROFONE DESATIVADO");
+}
+
+function pararFala() {
+  if (window.AndroidULTRON &&
+      typeof window.AndroidULTRON.pararFala === "function") {
+    window.AndroidULTRON.pararFala();
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+
+  definirEstado("aguardando", "FALA INTERROMPIDA");
+}
+
 function falar(texto) {
+  if (window.AndroidULTRON &&
+      typeof window.AndroidULTRON.falar === "function") {
+    definirEstado("falando");
+    window.AndroidULTRON.falar(texto);
+    return;
+  }
+
   if (!("speechSynthesis" in window)) {
-    document.getElementById("status").textContent =
-      "ÁUDIO NÃO SUPORTADO";
+    definirEstado("erro", "ÁUDIO NÃO SUPORTADO");
     return;
   }
 
@@ -340,18 +1676,15 @@ function falar(texto) {
   voz.pitch = 1;
 
   voz.onstart = function() {
-    document.getElementById("status").textContent =
-      "ULTRON FALANDO";
+    definirEstado("falando");
   };
 
   voz.onend = function() {
-    document.getElementById("status").textContent =
-      "ULTRON ONLINE";
+    definirEstado("aguardando");
   };
 
   voz.onerror = function(e) {
-    document.getElementById("status").textContent =
-      "ERRO NO ÁUDIO: " + e.error;
+    definirEstado("erro", "ERRO NO ÁUDIO: " + e.error);
   };
 
   window.speechSynthesis.speak(voz);

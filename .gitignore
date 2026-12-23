@@ -43,3 +43,35 @@ index_backup*.html
 main.
 main.py*
 ultron_teste.js
+# Proteção adicional de credenciais
+.env.*
+!.env.example
+
+# Configurações locais
+local.properties
+
+# Backups adicionais
+*.backup
+*.backup_*
+
+# Gradle e compilação Android
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+
+# Arquivos temporários
+temporarios/
+# Backups antigos em qualquer pasta
+*_backup*
+*_pre_*
+*_antes_*
+
+# Dados locais e arquivos temporários
+memoria/planos.json
+**/__pycache__/
+verificar_ultron_temp.js
+
+# Documentação antiga de backup
+documentacao/*_antes*.md
